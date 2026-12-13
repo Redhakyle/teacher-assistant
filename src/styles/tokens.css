@@ -1,0 +1,121 @@
+/* Design tokens. Base: warm cream + white cards + calm green (Campus Cash),
+   pastel category tiles (Student Portal / Health), bold saturated cards (Tools). */
+:root {
+  --font-latin: 'Inter Variable', 'Cairo Variable', system-ui, sans-serif;
+  --font-arabic: 'Cairo Variable', 'Inter Variable', system-ui, sans-serif;
+
+  --bg: #F6F3EC;
+  --surface: #FFFFFF;
+  --surface-2: #F1EEE6;
+  --line: #E7E2D7;
+  --text: #1B1D1A;
+  --text-2: #5F635C;
+  --text-3: #6A6D67;          /* 4.5:1 on cards and surface-2 (small labels use it) */
+
+  --accent: #2F7D5B;          /* calm green */
+  --accent-strong: #236247;
+  --accent-soft: #DCEFE4;
+  --on-accent: #FFFFFF;
+
+  --hero: #16181A;            /* near-black hero card */
+  --hero-2: #26292B;
+  --on-hero: #FFFFFF;
+
+  --gold: #B98516;            /* Private / VIP accent */
+  --gold-soft: #F7EBCB;
+
+  --danger: #C23A4F;
+  --warning: #9F6C15;
+  /* Text on solid danger / warning / mint-ink / blue-ink fills (white in light mode, dark in dark mode). */
+  --on-strong: #FFFFFF;
+
+  /* Category palette: pastel tile background + saturated badge. Same everywhere. */
+  --mint: #DDF3E8;   --mint-ink: #217A55;
+  --blue: #DEE9FC;   --blue-ink: #3C64C2;
+  --lilac: #E8E3FB;  --lilac-ink: #8571EE;
+  --pink: #FBE1E8;   --pink-ink: #AC4360;
+  --yellow: #FBF1CF; --yellow-ink: #AF830F;
+  --orange: #FDE6D5; --orange-ink: #CC692F;
+  --teal: #D8F0F2;   --teal-ink: #1B747E;
+
+  /* Bold "Tools" cards */
+  --bold-blue: #5071D0;          /* bold cards: white text at 4.5:1 or more */
+  --bold-pink: #C15065;
+  --bold-green: #2D845D;
+  --bold-orange: #B85A38;
+
+  --header-grad: linear-gradient(135deg, #2F7D5B 0%, #3C9A73 55%, #63B98F 100%);
+
+  --r-sm: 12px;
+  --r-md: 18px;
+  --r-lg: 24px;
+  --r-xl: 30px;
+  --shadow-1: 0 1px 2px rgba(40, 35, 20, .04), 0 4px 14px rgba(40, 35, 20, .05);
+  --shadow-2: 0 8px 30px rgba(30, 30, 20, .12);
+  --shadow-nav: 0 10px 30px rgba(20, 30, 25, .16);
+
+  --tap: 48px;
+  --tap-lg: 56px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur: 180ms;
+
+  --sidebar-w: 248px;
+  --content-max: 1080px;
+  --nav-h: 72px;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #111312;
+  --surface: #1A1D1B;
+  --surface-2: #232724;
+  --line: #2E332F;
+  --text: #EEF0EC;
+  --text-2: #A9AEA7;
+  --text-3: #8A8F88;
+  --danger: #E8667A;
+  --warning: #E8A63A;
+  --on-strong: #101412;
+
+  --accent: #5CC495;
+  --accent-strong: #7AD4AA;
+  --accent-soft: #1F3A2E;
+  --on-accent: #0E1A14;
+
+  --hero: #050606;
+  --hero-2: #1E2220;
+
+  --gold: #E2B54E;
+  --gold-soft: #3A3020;
+
+  --mint: #1E3229;   --mint-ink: #5FD3A0;
+  --blue: #1D2638;   --blue-ink: #82A6F6;
+  --lilac: #262238;  --lilac-ink: #A897F4;
+  --pink: #37202A;   --pink-ink: #F28BA7;
+  --yellow: #353020; --yellow-ink: #EBC453;
+  --orange: #3A2618; --orange-ink: #F59E6C;
+  --teal: #19302F;   --teal-ink: #5EC6D0;
+
+  --bold-blue: #4766C2;
+  --bold-pink: #C24E66;
+  --bold-green: #2A855C;
+  --bold-orange: #BB5A37;
+
+  --header-grad: linear-gradient(135deg, #17392B 0%, #1F4D39 55%, #2A6449 100%);
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, .3);
+  --shadow-2: 0 10px 30px rgba(0, 0, 0, .45);
+  --shadow-nav: 0 10px 30px rgba(0, 0, 0, .55);
+  color-scheme: dark;
+}
+
+/* Private / VIP section swaps the accent to gold so it is never confused with High School. */
+.section-private {
+  --accent: var(--gold);
+  --accent-strong: #946A0F;
+  --accent-soft: var(--gold-soft);
+  --on-accent: #1E1707;          /* dark text on gold buttons: 5.7:1 */
+  --header-grad: linear-gradient(135deg, #2A2418 0%, #4A3B1C 60%, #8A6A22 100%);
+}
+:root[data-theme='dark'] .section-private { --accent-strong: #F0CB72; --on-accent: #1E1707; }

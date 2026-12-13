@@ -1,0 +1,68 @@
+// Security rules test. Runs against the Firestore emulator: npm run test:emulator
+import { describe, it, beforeAll, afterAll, beforeEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { initializeTestEnvironment, assertSucceeds, assertFails, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { doc, setDoc, getDoc, deleteDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+
+let env: RulesTestEnvironment;
+const student = (over: Record<string, unknown> = {}) => ({ id: 's1', classId: 'c1', name: 'Amina', notes: '', active: true, createdAt: 1, updatedAt: 10, deleted: 0, _serverAt: serverTimestamp(), ...over });
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({ projectId: 'demo-teacher-assistant', firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 } });
+});
+afterAll(() => env?.cleanup());
+beforeEach(() => env.clearFirestore());
+
+describe('firestore.rules', () => {
+  it('the owner can write and read their own records', async () => {
+    const me = env.authenticatedContext('teacher').firestore();
+    await assertSucceeds(setDoc(doc(me, 'users/teacher/students/s1'), student()));
+    await assertSucceeds(getDoc(doc(me, 'users/teacher/students/s1')));
+  });
+
+  it('another account can neither read nor write them', async () => {
+    await assertSucceeds(setDoc(doc(env.authenticatedContext('teacher').firestore(), 'users/teacher/students/s1'), student()));
+    const other = env.authenticatedContext('someone-else').firestore();
+    await assertFails(getDoc(doc(other, 'users/teacher/students/s1')));
+    await assertFails(setDoc(doc(other, 'users/teacher/students/s2'), student({ id: 's2' })));
+    await assertFails(updateDoc(doc(other, 'users/teacher/students/s1'), { name: 'X', updatedAt: 99, _serverAt: serverTimestamp() }));
+  });
+
+  it('signed-out visitors get nothing', async () => {
+    const anon = env.unauthenticatedContext().firestore();
+    await assertFails(getDoc(doc(anon, 'users/teacher/students/s1')));
+    await assertFails(setDoc(doc(anon, 'users/teacher/students/s1'), student()));
+  });
+
+  it('everything outside users/{uid} is denied, even to a signed-in user', async () => {
+    const me = env.authenticatedContext('teacher').firestore();
+    await assertFails(setDoc(doc(me, 'public/x'), { a: 1 }));
+    await assertFails(getDoc(doc(me, 'public/x')));
+    await assertFails(setDoc(doc(me, 'users/teacher/unknownTable/x'), student({ id: 'x' })));
+  });
+
+  it('an older copy can never replace a newer one (last-write-wins on the server)', async () => {
+    const me = env.authenticatedContext('teacher').firestore();
+    const ref = doc(me, 'users/teacher/students/s1');
+    await assertSucceeds(setDoc(ref, student({ updatedAt: 10 })));
+    await assertSucceeds(setDoc(ref, student({ updatedAt: 20, name: 'Amina B.' })));
+    await assertFails(setDoc(ref, student({ updatedAt: 15, name: 'old offline edit' })));
+  });
+
+  it('records are never hard-deleted', async () => {
+    const me = env.authenticatedContext('teacher').firestore();
+    await assertSucceeds(setDoc(doc(me, 'users/teacher/students/s1'), student()));
+    await assertFails(deleteDoc(doc(me, 'users/teacher/students/s1')));
+  });
+
+  it('basic validation: id must match, text has length limits, server time is required', async () => {
+    const me = env.authenticatedContext('teacher').firestore();
+    await assertFails(setDoc(doc(me, 'users/teacher/students/s1'), student({ id: 'other' })));
+    await assertFails(setDoc(doc(me, 'users/teacher/students/s1'), student({ name: 'x'.repeat(121) })));
+    await assertFails(setDoc(doc(me, 'users/teacher/students/s1'), student({ updatedAt: 'yesterday' })));
+    await assertFails(setDoc(doc(me, 'users/teacher/students/s1'), student({ deleted: 5 })));
+    await assertFails(setDoc(doc(me, 'users/teacher/students/s1'), student({ _serverAt: 123 })));
+    await assertSucceeds(setDoc(doc(me, 'users/teacher/settings/app'), { id: 'app', language: 'ar', updatedAt: 1, _serverAt: serverTimestamp() }));
+    await assertFails(setDoc(doc(me, 'users/teacher/settings/other'), { id: 'other', updatedAt: 1, _serverAt: serverTimestamp() }));
+  });
+});

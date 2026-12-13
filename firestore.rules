@@ -1,0 +1,53 @@
+rules_version = '2';
+
+// Teacher Assistant: security rules.
+// Only the signed-in teacher can read or write their own data under users/{uid}/...
+// Everything else is denied. Deploy with:  npx firebase-tools deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // The only collections the app uses (one per local table).
+    function knownTable(t) {
+      return t in ['schoolYears', 'semesters', 'classes', 'groups', 'students', 'assessmentEvents',
+                   'attendanceRecords', 'gradedItems', 'gradeEntries', 'timetableSlots', 'seatingLayouts',
+                   'calendarItems', 'privateStudents', 'privateSessions', 'privatePayments', 'settings'];
+    }
+
+    // Optional text field: if present, it must be a string no longer than max.
+    function text(d, f, max) {
+      return !(f in d) || (d[f] is string && d[f].size() <= max);
+    }
+
+    // Basic shape checks shared by every record.
+    function valid(d, t, id) {
+      return d.id == id
+        && d.updatedAt is number
+        && (t == 'settings' ? id == 'app' : d.createdAt is number)
+        && (!('deleted' in d) || d.deleted in [0, 1])
+        && d._serverAt == request.time
+        && d.size() <= 60
+        && text(d, 'name', 120) && text(d, 'title', 200) && text(d, 'label', 80)
+        && text(d, 'notes', 2000) && text(d, 'note', 500) && text(d, 'reason', 500)
+        && text(d, 'room', 60) && text(d, 'teacherName', 120)
+        && text(d, 'photo', 400000);
+    }
+
+    match /users/{uid}/{table}/{id} {
+      allow read: if isOwner(uid) && knownTable(table);
+      allow create: if isOwner(uid) && knownTable(table) && valid(request.resource.data, table, id);
+      // Last-write-wins on the server too: an older copy can never replace a newer one.
+      allow update: if isOwner(uid) && knownTable(table) && valid(request.resource.data, table, id)
+                    && request.resource.data.updatedAt >= resource.data.updatedAt;
+      // Records are never hard-deleted (deletions sync as deleted: 1).
+      allow delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
