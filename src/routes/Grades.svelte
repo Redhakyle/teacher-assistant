@@ -45,6 +45,7 @@
     <button class="btn add" onclick={() => openSheet({ kind: 'gradeItem', classId, type: tab === 'all' ? 'test' : tab })}>
       <Icon name="plus" size={20} />{$t('grades.new')}
     </button>
+    <button class="btn ghost tbl" onclick={() => go('marks/' + classId)}><Icon name="list" size={20} />{$t('marks.open')}</button>
 
     {#if !list.length}
       <div class="card"><p class="empty">{$t('grades.none')}</p></div>
@@ -78,7 +79,8 @@
   .top { display: flex; align-items: center; justify-content: space-between; margin: 8px 0 0; }
   .page-title h1 { font-size: 1.4rem; }
   .note { color: var(--text-2); font-size: .85rem; margin: -8px 4px 14px; }
-  .add { width: 100%; margin: 14px 0; }
+  .add { width: 100%; margin: 14px 0 8px; }
+  .tbl { width: 100%; margin: 0 0 14px; }
   .items { display: flex; flex-direction: column; gap: 10px; }
   .item { border: 0; width: 100%; display: flex; align-items: center; gap: 14px; text-align: start; color: var(--text); }
   .b { width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--on-strong); display: grid; place-items: center; flex: none; align-self: flex-start; }

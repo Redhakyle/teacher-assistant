@@ -23,12 +23,16 @@
   import { todayISO } from '../lib/domain/assessment';
   import type { TimetableSlot } from '../lib/db/types';
 
-  // Today's classes come from the weekly timetable; "attendance taken" = a record exists today for that class (and group).
+  // Today's classes come from the weekly timetable; "attendance taken" = an attendance tap (or an older-style
+  // attendance record) exists today for that class (and group).
   const todayDay = new Date().getDay();
   const today = live(async () => {
     const slots = slotsForDay((await db.timetableSlots.toArray()).filter((s) => !s.deleted), todayDay);
     const d = todayISO();
-    const recs = (await db.attendanceRecords.filter((r) => r.date === d && !r.deleted).toArray());
+    const recs: { classId: string; studentId: string }[] = [
+      ...(await db.attendanceRecords.filter((r) => r.date === d && !r.deleted).toArray()),
+      ...(await db.assessmentEvents.filter((e) => e.date === d && e.category === 'attendance' && !e.deleted).toArray())
+    ];
     const studentGroup = new Map((await db.students.toArray()).map((s) => [s.id, s.groupId]));
     const done = (s: TimetableSlot) => recs.some((r) => r.classId === s.classId && (!s.groupId || studentGroup.get(r.studentId) === s.groupId));
     return slots.map((s) => ({ slot: s, done: done(s) }));

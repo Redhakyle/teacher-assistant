@@ -56,7 +56,8 @@ export interface CalendarItem extends BaseRecord {
 export interface PrivateStudent extends BaseRecord {
   name: string; kind: 'individual' | 'group'; hourlyRate: number;
   package?: { hours: number; price: number }; notes: string; active: boolean;
-  schedule?: { day: number; time: string }[];
+  /** Usual lesson times: `time` is the start (From), `end` the optional finish (To), both "HH:MM". */
+  schedule?: { day: number; time: string; end?: string }[];
 }
 export interface PrivateSession extends BaseRecord {
   studentId: string; date: string; durationMinutes: number; status: 'taught' | 'cancelled';

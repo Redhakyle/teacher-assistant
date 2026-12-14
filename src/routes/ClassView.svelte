@@ -57,6 +57,7 @@
 
     <div class="actions">
       <button class="chip-btn" onclick={() => go('grades/' + id)}><Icon name="tests" size={18} />{$t('grades.title2')}</button>
+      <button class="chip-btn" onclick={() => go('marks/' + id)}><Icon name="list" size={18} />{$t('marks.title')}</button>
       <button class="chip-btn" onclick={() => go('seating?class=' + id)}><Icon name="seating" size={18} />{$t('more.seating')}</button>
       <button class="chip-btn" onclick={() => go('dashboard?class=' + id)}><Icon name="dashboard" size={18} />{$t('nav.dashboard')}</button>
       <button class="chip-btn" onclick={() => openSheet({ kind: 'student', classId: id })}><Icon name="plus" size={18} />{$t('student.add')}</button>

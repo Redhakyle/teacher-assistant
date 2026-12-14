@@ -73,7 +73,7 @@
     </div>
 
     {#if s.schedule?.length}
-      <p class="sched"><Icon name="clock" size={16} />{s.schedule.map((x) => `${$fmt.weekday(x.day)} ${x.time}`).join(' · ')}</p>
+      <p class="sched"><Icon name="clock" size={16} />{#each s.schedule as x, i (i)}{i ? ' · ' : ''}{$fmt.weekday(x.day)} <bdi dir="ltr">{x.time}{x.end ? '–' + x.end : ''}</bdi>{/each}</p>
     {/if}
     {#if s.notes}<p class="notes" dir="auto">{s.notes}</p>{/if}
 

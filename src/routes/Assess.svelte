@@ -8,10 +8,9 @@
   import { toast } from '../lib/stores/toast';
   import { normName } from '../lib/domain/names';
   import { tallyWithAttendance, categoryScore } from '../lib/domain/scoring';
-  import { tap, setReason, undoEvent, setAttendance, markAllPresent, todayISO } from '../lib/domain/assessment';
-  import { softDelete } from '../lib/db/repo';
+  import { tap, setReason, undoEvent, todayISO } from '../lib/domain/assessment';
   import { CAT_TONE, CAT_ICON } from '../lib/domain/categories';
-  import { CATEGORIES, type Category, type AssessmentEvent, type AttendanceRecord, type AttendanceStatus, type Student } from '../lib/db/types';
+  import { CATEGORIES, type Category, type AssessmentEvent, type AttendanceRecord, type Student } from '../lib/db/types';
   import Icon from '../lib/ui/Icon.svelte';
   import Avatar from '../lib/ui/Avatar.svelte';
   import VirtualList from '../lib/ui/VirtualList.svelte';
@@ -66,35 +65,25 @@
    * so when the live query returns the saved event it simply replaces the optimistic copy: never counted twice.
    */
   let optimistic = $state<Record<string, AssessmentEvent | null>>({}); // null = optimistically undone
-  let optimisticAtt = $state<Record<string, AttendanceStatus | null>>({}); // studentId -> status (for `date`)
 
   let allEvents = $derived.by(() => {
     const byId = new Map($events.map((e) => [e.id, e]));
     for (const [id, e] of Object.entries(optimistic)) { if (e) byId.set(id, e); else byId.delete(id); }
     return [...byId.values()];
   });
-  let todayStatus = $derived.by(() => {
-    const m = new Map<string, AttendanceStatus>();
-    for (const r of $records) if (r.date === date) m.set(r.studentId, r.status);
-    for (const [sid, st] of Object.entries(optimisticAtt)) { if (st) m.set(sid, st); else m.delete(sid); }
-    return m;
-  });
   // Drop optimistic entries once the database has caught up.
   $effect(() => {
     const ids = new Set($events.map((e) => e.id));
     for (const [id, e] of Object.entries(optimistic)) if ((e && ids.has(id)) || (!e && !ids.has(id))) delete optimistic[id];
   });
-  $effect(() => {
-    for (const r of $records) if (r.date === date && optimisticAtt[r.studentId] === r.status) delete optimisticAtt[r.studentId];
-  });
 
-  // Per-student tallies (taps + attendance converted with current settings).
+  // Per-student tallies. Attendance is now +/- taps like the other categories; attendance records saved
+  // with the older present/absent/late buttons still count (converted with the current settings).
   let tallies = $derived.by(() => {
     const ev = new Map<string, AssessmentEvent[]>();
     for (const e of allEvents) (ev.get(e.studentId) ?? ev.set(e.studentId, []).get(e.studentId)!).push(e);
-    const rec = new Map<string, { status: AttendanceStatus }[]>();
-    for (const r of $records) if (r.date !== date) (rec.get(r.studentId) ?? rec.set(r.studentId, []).get(r.studentId)!).push(r);
-    for (const [sid, st] of todayStatus) (rec.get(sid) ?? rec.set(sid, []).get(sid)!).push({ status: st });
+    const rec = new Map<string, AttendanceRecord[]>();
+    for (const r of $records) (rec.get(r.studentId) ?? rec.set(r.studentId, []).get(r.studentId)!).push(r);
     const out = new Map<string, ReturnType<typeof tallyWithAttendance>>();
     for (const s of roster) out.set(s.id, tallyWithAttendance(ev.get(s.id) ?? [], rec.get(s.id) ?? [], $settings.attendanceValues));
     return out;
@@ -146,29 +135,6 @@
     else await doTap(rf.student, rf.value, r.trim() || undefined); // long-press: tap with reason
   }
 
-  async function setStatus(s: Student, st: AttendanceStatus) {
-    if (!semId) return;
-    const next = todayStatus.get(s.id) === st ? null : st; // tapping the active status clears it
-    optimisticAtt[s.id] = next;
-    const prev = await setAttendance({ studentId: s.id, classId, semesterId: semId, date }, next);
-    pushUndo(async () => { optimisticAtt[s.id] = prev; await setAttendance({ studentId: s.id, classId, semesterId: semId, date }, prev); });
-  }
-
-  async function allPresent() {
-    if (!semId) return;
-    const ids = await markAllPresent(roster.map((s) => s.id), { classId, semesterId: semId, date });
-    if (!ids.length) return;
-    const undo = () => softDelete('attendanceRecords', ids);
-    pushUndo(undo);
-    toast($t('att.allMarked', { n: ids.length }), { key: 'assess', actionLabel: $t('common.undo'), action: () => { undoStack.splice(undoStack.indexOf(undo), 1); undo(); } });
-  }
-
-  let counts = $derived.by(() => {
-    const c = { present: 0, absent: 0, late: 0, justified: 0, none: 0 };
-    for (const s of roster) { const st = todayStatus.get(s.id); if (st) c[st]++; else c.none++; }
-    return c;
-  });
-  const STATUSES: AttendanceStatus[] = ['present', 'absent', 'late', 'justified'];
   let isToday = $derived(date === todayISO());
 </script>
 
@@ -181,7 +147,7 @@
         <label class="date">
           <Icon name="calendar" size={14} stroke={2.2} />
           <span>{isToday ? $t('home.today') : $fmt.date(date + 'T12:00', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
-          <input type="date" bind:value={date} max={todayISO()} aria-label={$t('assess.date')} onchange={() => { optimisticAtt = {}; }} />
+          <input type="date" bind:value={date} max={todayISO()} aria-label={$t('assess.date')} />
         </label>
       </div>
       <SemesterChip />
@@ -209,20 +175,7 @@
   </header>
 
   <div class="page body" style="--tile:var(--{CAT_TONE[cat]}); --ink:var(--{CAT_TONE[cat]}-ink)">
-    {#if cat === 'attendance'}
-      <div class="attbar">
-        <div class="tally num">
-          <span class="p">{counts.present} <small>{$t('att.presentShort')}</small></span>
-          <span class="a">{counts.absent} <small>{$t('att.absentShort')}</small></span>
-          <span class="l">{counts.late} <small>{$t('att.lateShort')}</small></span>
-          <span class="j">{counts.justified} <small>{$t('att.justifiedShort')}</small></span>
-          {#if counts.none}<span class="n">{counts.none} <small>{$t('att.unmarked')}</small></span>{/if}
-        </div>
-        <button class="btn" onclick={allPresent} disabled={!counts.none}><Icon name="check" size={20} />{$t('att.markAll')}</button>
-      </div>
-    {:else}
-      <p class="rule">{$t('assess.rule', { step: one(weight / Math.max(1, maxPen)), w: weight })}</p>
-    {/if}
+    <p class="rule">{$t('assess.rule', { step: one(weight / Math.max(1, maxPen)), w: weight })}</p>
 
     {#if !roster.length}
       <p class="empty">{$t('class.noStudents')}</p>
@@ -230,24 +183,9 @@
       <p class="empty">{$t('search.none')}</p>
     {:else}
       <div class="card listcard">
-        <VirtualList items={list} rowHeight={cat === 'attendance' ? 72 : 80} key={(s: Student) => s.id} label={$t('class.studentList')}>
+        <VirtualList items={list} rowHeight={80} key={(s: Student) => s.id} label={$t('class.studentList')}>
           {#snippet row(s: Student)}
             {@const tl = tallies.get(s.id)!}
-            {#if cat === 'attendance'}
-              {@const st = todayStatus.get(s.id)}
-              <div class="arow">
-                <button class="who" onclick={() => go('student/' + s.id)}>
-                  <span class="nm"><bdi>{s.name}</bdi></span>
-                  <span class="sub num" dir="ltr">−{tl.attendance.minus} · {one(categoryScore(tl.attendance.net, weight, maxPen))}/{weight}</span>
-                </button>
-                <div class="st" role="radiogroup" aria-label={$t('att.status', { name: s.name })}>
-                  {#each STATUSES as x (x)}
-                    <button class="sb {x}" class:on={st === x} role="radio" aria-checked={st === x}
-                      aria-label={$t(`att.${x}` as Key)} title={$t(`att.${x}` as Key)} onclick={() => setStatus(s, x)}>{$t(`att.${x}Letter` as Key)}</button>
-                  {/each}
-                </div>
-              </div>
-            {:else}
               {@const c = tl[cat]}
               {@const sc = categoryScore(c.net, weight, maxPen)}
               <div class="trow">
@@ -267,11 +205,10 @@
                 <button class="pmb plus" use:longpress={() => (reasonFor = { student: s, value: 1 })} onclick={() => doTap(s, 1)}
                   aria-label={$t('assess.plusFor', { name: s.name })}><Icon name="plus" size={26} stroke={2.6} /></button>
               </div>
-            {/if}
           {/snippet}
         </VirtualList>
       </div>
-      {#if cat !== 'attendance'}<p class="hint">{$t('assess.longPressHint')}</p>{/if}
+      <p class="hint">{$t('assess.longPressHint')}</p>
     {/if}
   </div>
 
@@ -312,7 +249,7 @@
   .hint { color: var(--text-3); font-size: .8rem; text-align: center; margin-top: 10px; }
   .listcard { padding: 2px 8px; }
 
-  .trow, .arow { height: 100%; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
+  .trow { height: 100%; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
   .who { flex: 1; min-width: 0; height: 100%; border: 0; background: none; display: flex; align-items: center; gap: 10px; text-align: start; padding: 0 2px; }
   .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
   .nm { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -321,7 +258,7 @@
   .sc { font-weight: 800; font-size: .9rem; }
   .sc small { font-size: .72rem; color: var(--text-3); }
   .pm { font-size: .75rem; font-weight: 700; text-align: start; }
-  :global([dir='rtl']) .pm, :global([dir='rtl']) .who .sub { text-align: right; }
+  :global([dir='rtl']) .pm { text-align: right; }
   .p { color: var(--mint-ink); } .m { color: var(--danger); }
   .pmb {
     width: var(--tap-lg); height: var(--tap-lg); border-radius: 18px; border: 0; flex: none; display: grid; place-items: center;
@@ -331,20 +268,5 @@
   .pmb.minus { background: color-mix(in srgb, var(--danger) 13%, var(--surface)); color: var(--danger); }
   .pmb.plus { background: var(--ink); color: var(--on-strong); }
 
-  .attbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
-  .tally { display: flex; gap: 12px; font-weight: 800; flex-wrap: wrap; }
-  .tally small { font-weight: 600; color: var(--text-2); font-size: .75rem; }
-  .tally .a { color: var(--danger); } .tally .l { color: var(--warning); } .tally .j { color: var(--blue-ink); } .tally .n { color: var(--text-3); }
-  .who .sub { display: block; font-size: .75rem; color: var(--text-3); }
-  .arow .who { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
-  .st { display: flex; gap: 4px; flex: none; }
-  .sb {
-    width: 48px; height: 48px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface);
-    font-weight: 800; color: var(--text-3); touch-action: manipulation; transition: background var(--dur), color var(--dur);
-  }
-  .sb.present.on { background: var(--mint-ink); border-color: var(--mint-ink); color: var(--on-strong); }
-  .sb.absent.on { background: var(--danger); border-color: var(--danger); color: var(--on-strong); }
-  .sb.late.on { background: var(--warning); border-color: var(--warning); color: var(--on-strong); }
-  .sb.justified.on { background: var(--blue-ink); border-color: var(--blue-ink); color: var(--on-strong); }
   @media (min-width: 900px) { .sticky { padding-inline: 24px; } }
 </style>

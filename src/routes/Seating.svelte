@@ -59,6 +59,10 @@
   // Big seats (the room scrolls sideways on a phone) or the whole room at once (small seats).
   let fit = $state(localStorage.getItem('ta.seating.fit') === '1');
   $effect(() => { localStorage.setItem('ta.seating.fit', fit ? '1' : '0'); });
+  // Teacher's view: the room turned 180° (desk at the bottom, front row nearest it, left and right swapped).
+  // Only the layout order changes, so names stay upright and every seat keeps its own drop target.
+  let flip = $state(localStorage.getItem('ta.seating.flip') === '1');
+  $effect(() => { localStorage.setItem('ta.seating.flip', flip ? '1' : '0'); });
 
   function down(e: PointerEvent, id: string, from: number | null) {
     if (e.button !== 0) return;
@@ -221,6 +225,7 @@
       <div class="tools">
         <button class="chip-btn" onclick={editLayout}><Icon name="settings" size={16} />{$t('seat.edit')} <span class="num">{$t('seat.sizeShort', { r: layout.rows, t: tables })}</span></button>
         <button class="chip-btn" onclick={() => (fit = !fit)} aria-pressed={fit}><Icon name={fit ? 'plus' : 'minus'} size={16} />{fit ? $t('seat.big') : $t('seat.fit')}</button>
+        <button class="chip-btn" class:on={flip} onclick={() => (flip = !flip)} aria-pressed={flip}><Icon name="sync" size={16} />{$t('seat.flip')}</button>
         <button class="chip-btn" onclick={fill} disabled={!tray.length}><Icon name="users" size={16} />{$t('seat.fill')}</button>
         <button class="chip-btn" onclick={clearAll} disabled={!seats.length}><Icon name="close" size={16} />{$t('seat.clear')}</button>
       </div>
@@ -232,7 +237,7 @@
         </div>
       {/if}
 
-      <section class="room card" class:fit>
+      <section class="room card" class:fit class:flip>
         <!-- Rows of 2-seat tables. Nothing is forced left-to-right, so in Arabic the whole room mirrors (table 1 and each first seat on the right). -->
         <div class="desk"><Icon name="user" size={16} />{$t('seat.desk')}</div>
         <div class="scroll" bind:this={scroller}>
@@ -363,6 +368,13 @@
   .fit .pair { gap: 2px; }
   .fit .seat { min-height: 34px; border-radius: 7px; padding: 1px; }
   .fit .tno { font-size: .55rem; }
+  /* Flipped (teacher's view): reverse rows, tables and the two seats of each table; desk goes to the bottom. */
+  .room.flip { display: flex; flex-direction: column-reverse; }
+  .flip .desk { margin: 10px auto 0; }
+  .flip .inner { flex-direction: column-reverse; }
+  .flip .row { flex-direction: row-reverse; }
+  .flip .pair > :first-child { order: 2; }
+  .tools .chip-btn.on { background: var(--teal-ink); color: var(--on-strong); }
   .hint.warn { color: var(--danger); font-weight: 650; }
   .tray { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
   .tray.over { outline: 3px solid var(--accent); }

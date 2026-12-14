@@ -22,7 +22,7 @@
   let pkgPrice = $state('');
   let notes = $state('');
   let active = $state(true);
-  let schedule = $state<{ day: number; time: string }[]>([]);
+  let schedule = $state<{ day: number; time: string; end?: string }[]>([]);
 
   $effect(() => {
     if (!id) return;
@@ -30,11 +30,15 @@
       if (!s) return;
       name = s.name; kind = s.kind; rate = String(s.hourlyRate); notes = s.notes; active = s.active;
       usePkg = !!s.package; pkgHours = s.package ? String(s.package.hours) : ''; pkgPrice = s.package ? String(s.package.price) : '';
-      schedule = s.schedule ? s.schedule.map((x) => ({ ...x })) : [];
+      schedule = s.schedule ? s.schedule.map((x) => ({ ...x, end: x.end ?? '' })) : [];
     });
   });
   const num = (s: string) => (s.trim() === '' ? NaN : Number(s.replace(/\s/g, '').replace(',', '.')));
-  let valid = $derived(name.trim().length > 0 && num(rate) >= 0 && (!usePkg || (num(pkgHours) > 0 && num(pkgPrice) >= 0)));
+  const isTime = (x?: string) => !!x && /^\d\d:\d\d$/.test(x);
+  // "To" is optional (older entries have none); when given it must be later than "From".
+  const badRange = (x: { time: string; end?: string }) => isTime(x.end) && (!isTime(x.time) || x.end! <= x.time);
+  let rangeError = $derived(schedule.some(badRange));
+  let valid = $derived(name.trim().length > 0 && num(rate) >= 0 && (!usePkg || (num(pkgHours) > 0 && num(pkgPrice) >= 0)) && !rangeError);
   let pkgRate = $derived(usePkg && num(pkgHours) > 0 && num(pkgPrice) >= 0 ? num(pkgPrice) / num(pkgHours) : null);
 
   async function submit(e: Event) {
@@ -43,7 +47,7 @@
     const data = {
       name: name.trim(), kind, hourlyRate: num(rate), notes: notes.trim(), active,
       package: usePkg ? { hours: num(pkgHours), price: num(pkgPrice) } : undefined,
-      schedule: schedule.filter((x) => /^\d\d:\d\d$/.test(x.time)).map((x) => ({ day: Number(x.day), time: x.time }))
+      schedule: schedule.filter((x) => isTime(x.time)).map((x) => ({ day: Number(x.day), time: x.time, ...(isTime(x.end) ? { end: x.end } : {}) }))
     };
     if (id) await updateStudent(id, data);
     else { const s = await addStudent(data); go('vip/' + s.id); }
@@ -79,11 +83,13 @@
       {#each schedule as sl, i (i)}
         <div class="slot">
           <select class="input" bind:value={sl.day}>{#each [0, 1, 2, 3, 4, 5, 6] as d (d)}<option value={d}>{$fmt.weekday(d)}</option>{/each}</select>
-          <input class="input num" type="time" bind:value={sl.time} />
+          <label class="tm"><small>{$t('vip.from')}</small><input class="input num" type="time" bind:value={sl.time} /></label>
+          <label class="tm"><small>{$t('vip.to')}</small><input class="input num" type="time" class:bad={badRange(sl)} aria-invalid={badRange(sl)} bind:value={sl.end} /></label>
           <button type="button" class="icon-btn" onclick={() => (schedule = schedule.filter((_, j) => j !== i))} aria-label={$t('common.delete')}><Icon name="close" size={18} /></button>
         </div>
       {/each}
-      <button type="button" class="link-btn" onclick={() => (schedule = [...schedule, { day: 6, time: '10:00' }])}>+ {$t('vip.addTime')}</button>
+      {#if rangeError}<p class="err" role="alert">{$t('vip.badRange')}</p>{/if}
+      <button type="button" class="link-btn" onclick={() => (schedule = [...schedule, { day: 6, time: '10:00', end: '11:00' }])}>+ {$t('vip.addTime')}</button>
       <p class="hint">{$t('vip.scheduleHint')}</p>
     </div>
     <label class="field"><span>{$t('student.notes')}</span><textarea class="input" dir="auto" rows="2" bind:value={notes} maxlength="500"></textarea></label>
@@ -100,7 +106,17 @@
   .two .input { min-width: 0; }
   .hint { color: var(--text-2); font-size: .82rem; }
   .lbl { font-weight: 650; }
-  .slot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .slot { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; align-items: end; }
+  .tm { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .tm small { font-size: .72rem; font-weight: 650; color: var(--text-2); }
+  .tm .input { padding-inline: 6px; }
+  .input.bad { border-color: var(--danger); outline-color: var(--danger); }
+  .err { color: var(--danger); font-size: .82rem; font-weight: 650; }
+  /* Phones: day on its own line, then From | To | delete, so the times are never cut off. */
+  @media (max-width: 520px) {
+    .slot { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+    .slot select { grid-column: 1 / -1; }
+  }
   .slot .input { min-width: 0; }
   .slot .icon-btn { box-shadow: none; background: var(--surface-2); }
   textarea.input { padding-block: 10px; min-height: 64px; }
