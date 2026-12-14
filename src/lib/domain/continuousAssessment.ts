@@ -26,3 +26,16 @@ export function continuousAssessment(
   const average = CATEGORIES.reduce((sum, c) => sum + t[c].net, 0) / CATEGORIES.length;
   return Math.round((average + Number.EPSILON) * 10) / 10;
 }
+
+/** Continuous Assessment for each listed student, from a class's events and attendance records. */
+export function caByStudent(
+  studentIds: string[],
+  events: { studentId: string; category: Category; value: number }[],
+  attendanceRecords: { studentId: string; status: AttendanceStatus }[],
+  attendanceValues: AppSettings['attendanceValues']
+): Map<string, number | null> {
+  const ev = new Map<string, typeof events>(), rec = new Map<string, typeof attendanceRecords>();
+  for (const e of events) (ev.get(e.studentId) ?? ev.set(e.studentId, []).get(e.studentId)!).push(e);
+  for (const r of attendanceRecords) (rec.get(r.studentId) ?? rec.set(r.studentId, []).get(r.studentId)!).push(r);
+  return new Map(studentIds.map((id) => [id, continuousAssessment(ev.get(id) ?? [], rec.get(id) ?? [], attendanceValues)]));
+}
