@@ -6,8 +6,13 @@
   import { toast } from '../lib/stores/toast';
   import { markStats, parseMark, setMark, createItem, GRADE_TYPES, type GradeType } from '../lib/domain/grades';
   import { todayISO } from '../lib/domain/assessment';
-  import type { GradedItem, GradeEntry, Student } from '../lib/db/types';
+  import { continuousAssessment } from '../lib/domain/continuousAssessment';
+  import { semName } from '../lib/domain/labels';
+  import { settings } from '../lib/stores/settings';
+  import { exportMarksXlsx, exportMarksCsv, type MarksExport } from '../lib/export/marks';
+  import type { GradedItem, GradeEntry, Student, AssessmentEvent, AttendanceRecord } from '../lib/db/types';
   import Icon from '../lib/ui/Icon.svelte';
+  import Sheet from '../lib/ui/Sheet.svelte';
   import SemesterChip from '../lib/ui/SemesterChip.svelte';
   import Segmented from '../lib/ui/Segmented.svelte';
 
@@ -23,12 +28,28 @@
   let groupFilter = $state('all');
   let roster = $derived($students.filter((s) => s.classId === classId && s.active && (groupFilter === 'all' || s.groupId === groupFilter)));
 
-  type Data = { items: GradedItem[]; entries: GradeEntry[] };
+  type Data = { items: GradedItem[]; entries: GradeEntry[]; events: AssessmentEvent[]; records: AttendanceRecord[] };
+  // Live: re-runs whenever marks, pluses/minuses or attendance change, so Continuous Assessment updates by itself.
   let data = $derived.by(() => { const c = classId, s = semId; return live<Data>(async () => {
     const items = (await db.gradedItems.where('[classId+semesterId]').equals([c, s]).toArray()).filter((i) => !i.deleted);
     const entries = items.length ? (await db.gradeEntries.where('itemId').anyOf(items.map((i) => i.id)).toArray()).filter((e) => !e.deleted) : [];
-    return { items, entries };
-  }, { items: [], entries: [] }); });
+    const events = (await db.assessmentEvents.where('[classId+semesterId]').equals([c, s]).toArray()).filter((e) => !e.deleted);
+    const records = (await db.attendanceRecords.where('[classId+semesterId+date]').between([c, s, ''], [c, s, '\uffff']).toArray()).filter((r) => !r.deleted);
+    return { items, entries, events, records };
+  }, { items: [], entries: [], events: [], records: [] }); });
+
+  // Continuous Assessment per student (formula: src/lib/domain/continuousAssessment.ts).
+  let caOf = $derived.by(() => {
+    const ev = new Map<string, AssessmentEvent[]>(), rec = new Map<string, AttendanceRecord[]>();
+    for (const e of $data.events) (ev.get(e.studentId) ?? ev.set(e.studentId, []).get(e.studentId)!).push(e);
+    for (const r of $data.records) (rec.get(r.studentId) ?? rec.set(r.studentId, []).get(r.studentId)!).push(r);
+    return new Map(roster.map((s) => [s.id, continuousAssessment(ev.get(s.id) ?? [], rec.get(s.id) ?? [], $settings.attendanceValues)]));
+  });
+  const caText = (x: number | null | undefined) => (x === null || x === undefined ? '-' : x.toFixed(1));
+  let caAvg = $derived.by(() => {
+    const v = [...caOf.values()].filter((x): x is number => x !== null);
+    return v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null;
+  });
 
   // Columns: tests, then exams, then projects; each group oldest first.
   const order = (t: GradeType) => GRADE_TYPES.indexOf(t);
@@ -77,6 +98,30 @@
   const f2 = (x: number | null) => (x === null ? '—' : (Math.round(x * 100) / 100).toString());
   const tone: Record<GradeType, string> = { test: 'pink', exam: 'lilac', project: 'orange' };
   const icon = { test: 'tests', exam: 'exams', project: 'assignments' } as const;
+
+  // ---------- export (the students shown: whole class, or the selected group) ----------
+  let exportOpen = $state(false);
+  function exportData(): MarksExport {
+    const cell = (e?: GradeEntry) => (e?.absent ? $t('att.absent') : e?.mark ?? null);
+    return {
+      className: cls?.name ?? '',
+      groupName: groupFilter !== 'all' ? classGroups.find((g) => g.id === groupFilter)?.name : undefined,
+      semesterName: semName($currentSemester, $t),
+      today: todayISO(),
+      rtl: $settings.language === 'ar',
+      labels: { title: $t('marks.title'), student: $t('vip.student'), ca: $t('marks.ca'), average: $t('grades.avg'), date: $t('grades.date') },
+      columns: cols.map((c) => c.title),
+      rows: roster.map((s) => ({ name: s.name, marks: cols.map((c) => cell(entry(c.id, s.id))), ca: caOf.get(s.id) ?? null })),
+      averages: [...cols.map((c) => stats.get(c.id)?.avg ?? null), caAvg]
+    };
+  }
+  async function doExport(kind: 'xlsx' | 'csv') {
+    exportOpen = false;
+    try {
+      const name = kind === 'xlsx' ? await exportMarksXlsx(exportData()) : exportMarksCsv(exportData());
+      toast($t('exp.done', { name }));
+    } catch (e) { console.error(e); toast($t('exp.failed')); }
+  }
 </script>
 
 {#if cls}
@@ -94,6 +139,7 @@
           <Icon name="plus" size={16} />{$t(`marks.add.${ty}` as Key)}
         </button>
       {/each}
+      <button class="chip-btn" onclick={() => (exportOpen = true)} disabled={!roster.length}><Icon name="export" size={16} />{$t('exp.title')}</button>
     </div>
 
     {#if classGroups.length}
@@ -103,9 +149,8 @@
 
     {#if !roster.length}
       <div class="card"><p class="empty">{$t('class.noStudents')}</p></div>
-    {:else if !cols.length}
-      <div class="card"><p class="empty">{$t('marks.empty')}</p></div>
     {:else}
+      {#if !cols.length}<div class="card"><p class="empty">{$t('marks.empty')}</p></div>{/if}
       <div class="card tablecard">
         <div class="scroll">
           <table>
@@ -119,6 +164,7 @@
                     </button>
                   </th>
                 {/each}
+                <th scope="col" class="cah">{$t('marks.ca')}</th>
               </tr>
             </thead>
             <tbody>
@@ -136,6 +182,7 @@
                         onchange={() => commit(c, s)} onblur={() => commit(c, s)} onkeydown={(ev) => nextField(ev, ci, r)} />
                     </td>
                   {/each}
+                  <td class="ca num">{caText(caOf.get(s.id))}</td>
                 </tr>
               {/each}
             </tbody>
@@ -143,14 +190,25 @@
               <tr>
                 <th class="namecol" scope="row">{$t('grades.avg')}</th>
                 {#each cols as c (c.id)}<td class="avg num">{f2(stats.get(c.id)?.avg ?? null)}</td>{/each}
+                <td class="avg num">{caText(caAvg)}</td>
               </tr>
             </tfoot>
           </table>
         </div>
       </div>
       <p class="hint">{$t('marks.hint')}</p>
+      <p class="hint">{$t('marks.caHint')}</p>
     {/if}
   </div>
+
+  {#if exportOpen}
+    <Sheet open={true} title={$t('exp.title')} onclose={() => (exportOpen = false)}>
+      <div class="expopts">
+        <button class="btn" onclick={() => doExport('xlsx')}><Icon name="export" size={20} />{$t('exp.excel')}</button>
+        <button class="btn ghost" onclick={() => doExport('csv')}><Icon name="export" size={20} />{$t('marks.csv')}</button>
+      </div>
+    </Sheet>
+  {/if}
 {:else}
   <div class="page"><p class="empty">{$t('class.notFound')}</p></div>
 {/if}
@@ -182,4 +240,8 @@
   .cell::placeholder { color: var(--text-3); font-weight: 600; font-size: .8rem; }
   .avg { font-weight: 800; color: var(--text-2); font-size: .9rem; }
   .hint { color: var(--text-3); font-size: .8rem; text-align: center; margin-top: 10px; }
+  .cah { color: var(--text-2); font-size: .78rem; font-weight: 750; min-width: 96px; }
+  .ca { font-weight: 800; font-size: 1rem; background: var(--surface-2); }
+  .expopts { display: flex; flex-direction: column; gap: 10px; }
+  .expopts .btn { gap: 8px; }
 </style>
