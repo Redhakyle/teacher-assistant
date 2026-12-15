@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, fmt } from '../lib/i18n';
   import { settings, updateSettings } from '../lib/stores/settings';
+  import { display, updateDisplay } from '../lib/stores/display';
   import { back, go, route } from '../lib/stores/router';
   import AccountCard from '../lib/ui/AccountCard.svelte';
   import { CATEGORIES as CATS } from '../lib/db/types';
@@ -130,6 +131,14 @@
       onchange={(v) => updateSettings({ theme: v })} />
   </section>
 
+  <!-- Device-only display choices (localStorage ta.display.v1, not synced). -->
+  <section class="card group" id="display">
+    <h2>{$t('display.title')}</h2>
+    <label class="toggle"><span>{$t('display.showAvatars')}</span>
+      <input type="checkbox" role="switch" checked={$display.showAvatars} onchange={(e) => updateDisplay({ showAvatars: e.currentTarget.checked })} /></label>
+    <p class="dhint">{$t('display.deviceOnly')}</p>
+  </section>
+
   <section class="card group">
     <label for="tname"><h2>{$t('settings.teacherName')}</h2></label>
     <input id="tname" class="input" dir="auto" bind:value={name} maxlength="40"
@@ -239,6 +248,7 @@
 <style>
   .bk { width: var(--tap); height: var(--tap); border-radius: 50%; border: 0; background: var(--surface); box-shadow: var(--shadow-1); display: grid; place-items: center; }
   .group { display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; }
+  .dhint { color: var(--text-2); font-size: .82rem; margin-top: -6px; }
   .hint { color: var(--text-2); font-size: .86rem; }
   .sem { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-md); background: var(--surface-2); }
   .sem.cur { outline: 2px solid var(--accent); }

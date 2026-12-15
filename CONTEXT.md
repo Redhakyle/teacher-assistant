@@ -10,7 +10,7 @@ Compact working notes for feature phases. Read this first; open source files onl
 - `npm run dev` (5173) · `npm run build` → `dist/` · `npm run preview` (4173) · `npm run check` (svelte-check = type check; there is NO eslint) · `npm test` (vitest, `tests/**`) · `npm run test:emulator` (Firestore rules + sync vs emulator, needs Java) · `npm run deploy:rules` (Firestore rules).
 - Deploy: push to `main` → `.github/workflows/deploy.yml` runs `npm ci`, `npm test`, `npm run build` (Firebase keys from repo secrets), copies `index.html` to `404.html`, publishes to GitHub Pages (redhakyle.github.io/teacher-assistant).
 - Preview servers for the in-app browser: `.claude/launch.json` (`dev`, `preview`).
-- Baseline (2026-12-15, tag `pre-updates` on 3713933): check 0 errors / 0 warnings; tests 85 passed, 1 skipped (13 files + 1 skipped); build OK.
+- Baseline (2026-12-15, tag `pre-updates` on 3713933): check 0 errors / 0 warnings; tests 85 passed, 1 skipped (13 files + 1 skipped); build OK. After Phase 1: tests 89 passed, 1 skipped (14 files + 1 skipped).
 
 ## File map
 - `index.html` — reads `ta.prefs` before first paint to set `lang`/`dir`/`data-theme`.
@@ -20,12 +20,12 @@ Compact working notes for feature phases. Read this first; open source files onl
 - `src/styles/tokens.css` — design tokens (light/dark, `.section-private` gold). `base.css` — reusable classes.
 - `src/lib/db/` — `types.ts` (all entity types), `db.ts` (Dexie schema v1, table lists), `repo.ts` (ALL writes: save/saveMany/patch/softDelete/restore + outbox), `ulid.ts`.
 - `src/lib/domain/` — pure logic + write helpers: `scoring.ts` (CA "start at full" formula), `continuousAssessment.ts` (CA average-of-nets used by Marks/Grades CA), `assessment.ts` (taps, attendance), `grades.ts` (tests/exams/projects, `parseMark`), `semesters.ts`, `school.ts` (classes/groups/students), `seating.ts`, `private.ts`, `calendar.ts`, `reminders.ts`, `dashboard.ts`, `names.ts` (`parseNames`, `initials`), `settings.ts` (`AppSettings`, defaults), `categories.ts` (tone/icon per category), `labels.ts`, `demo.ts`, `timetable.ts`.
-- `src/lib/stores/` — `settings.ts` (settings store + `ta.prefs` mirror + `applyDocumentPrefs`), `data.ts` (`live()` Dexie→Svelte store; classes/groups/students/semesters/currentSemester), `sync.ts` (auth + engine wiring), `router.ts` (`route`, `go`, `back`), `sheets.ts` (which bottom sheet is open), `toast.ts`, `confirm.ts`, `private.ts` (PIN lock), `reminders.ts`, `online.ts`.
+- `src/lib/stores/` — `settings.ts` (settings store + `ta.prefs` mirror + `applyDocumentPrefs`), `data.ts` (`live()` Dexie→Svelte store; classes/groups/students/semesters/currentSemester), `sync.ts` (auth + engine wiring), `router.ts` (`route`, `go`, `back`), `sheets.ts` (which bottom sheet is open), `toast.ts`, `confirm.ts`, `private.ts` (PIN lock), `display.ts` (device-only display prefs `ta.display.v1`), `reminders.ts`, `online.ts`.
 - `src/lib/sync/` — `engine.ts` (push outbox / pull listeners), `merge.ts` (pure LWW rules, `SYNC_TABLES`), `firebase.ts` (SDK boot).
 - `src/lib/backup/backup.ts` — JSON backup create/parse/restore (merge|replace).
 - `src/lib/export/` — `report.ts` (neutral Report model, `download`), `xlsx.ts`, `pdf.ts`, `zip.ts`, `bidi.ts`, `run.ts`, `highSchool.ts` (class report), `marks.ts` (Marks table XLSX/CSV), `private.ts`, `fonts/`.
 - `src/lib/i18n/` — `en.ts`, `ar.ts` (737 lines each, same keys), `index.ts` (`t`, `fmt`, `translate`).
-- `src/lib/ui/` — `Avatar`, `VirtualList`, `Sheet`, `Segmented`, `Icon`, `Nav`, `QuickActions`, `SemesterChip`, `SyncChip`, `AccountCard`, `PinPad`, `Toasts`, `Confirm`, `BackupNudge`, `ReminderBanner`, `UpdatePrompt`, `longpress.ts`.
+- `src/lib/ui/` — `Avatar`, `StudentChip` (avatar + full name), `VirtualList`, `Sheet`, `Segmented`, `Icon`, `Nav`, `QuickActions`, `SemesterChip`, `SyncChip`, `AccountCard`, `PinPad`, `Toasts`, `Confirm`, `BackupNudge`, `ReminderBanner`, `UpdatePrompt`, `longpress.ts`.
 - `src/lib/forms/` — bottom-sheet forms; `Sheets.svelte` switches on `$sheet.kind`.
 - `src/routes/` — one file per screen (see sections below). `More.svelte` = menu to Settings/Scoring/Export/Backup/Timetable/Seating.
 - `tests/` unit tests (fake-indexeddb); `tests-emulator/` rules + sync tests.
@@ -48,20 +48,16 @@ IndexedDB `teacher-assistant`, Dexie **schema version 1** (indexes in `db.ts`). 
 - `outbox` {seq, table, id, at} — local only, queue of changed records.
 - Sync: every write via `repo.ts` adds to `outbox` in the same transaction → engine pushes newest copy in batches (400) → pull listeners per table on `_serverAt > cursor` (cursor in localStorage `ta.sync.cursor.<uid>.<table>`). Conflicts = last-write-wins on `updatedAt` (client and rules); taps never conflict (unique ids). `SYNC_TABLES = HIGH_SCHOOL_TABLES + PRIVATE_TABLES + 'settings'`.
 - **Adding a synced table** needs: type in `types.ts`, a NEW Dexie `version(2)` with the store (never edit v1), add to `HIGH_SCHOOL_TABLES` (→ sync, backup, demo/wipe), add name to `knownTable` in `firestore.rules` AND deploy rules (`npm run deploy:rules`), update `tests-emulator`. Rules also cap docs at 60 fields.
-- localStorage keys (device-only): `ta.prefs` (lang/theme/name mirror), `ta.sync.uid`, `ta.sync.last`, `ta.sync.cursor.*`, `ta.dismissed`, `ta.backup.snooze`, `ta.seating.class`, `ta.seating.layout.<classId>`, `ta.seating.fit`, `ta.seating.flip`. Notified reminders live in Cache Storage.
+- localStorage keys (device-only): `ta.display.v1` (display prefs), `ta.prefs` (lang/theme/name mirror), `ta.sync.uid`, `ta.sync.last`, `ta.sync.cursor.*`, `ta.dismissed`, `ta.backup.snooze`, `ta.seating.class`, `ta.seating.layout.<classId>`, `ta.seating.fit`, `ta.seating.flip`. Notified reminders live in Cache Storage.
 
 ## Student display
-One shared component: `src/lib/ui/Avatar.svelte` (`name`, `photo?`, `size`) → photo `<img>` or initials circle (tone hashed from name, `initials()` in `names.ts`). Name text next to it is DUPLICATED markup in each screen.
-- `routes/ClassView.svelte` — student list (VirtualList rowHeight 68), Avatar 42 + `.nm .n` name.
-- `routes/Assess.svelte` — plus/minus list (VirtualList rowHeight 80), Avatar 40 + `.nm` name.
-- `routes/GradeItem.svelte` — list mode (VirtualList 68) Avatar 38 + `.nm`; fast mode Avatar 56 + `.fn`.
-- `routes/Home.svelte` — search results `.rrow`, Avatar 40 + `.rn`.
-- `routes/Dashboard.svelte` — flagged students `.frow` Avatar 40 + `.fn`; table view: name only.
-- `routes/StudentView.svelte` — profile hero, Avatar 76 + `h1`.
-- `routes/Seating.svelte` — seats: Avatar 30 (22 in "fit") + FIRST NAME only (`first()`), hidden in fit mode; tray chips Avatar 28 + full name; drag ghost Avatar 34 + first name.
-- `routes/Private.svelte` — private list Avatar 44 (no photo) + name. `routes/PrivateStudent.svelte` — hero Avatar 52 + h1.
-- `lib/forms/SeatSheet.svelte` — Avatar 52 + name. `lib/forms/StudentSheet.svelte` — Avatar 72 preview (edit form).
-- No avatar, name only: `routes/Marks.svelte` (table, index + name), `routes/Grades.svelte` CA tab (`.carow`), Dashboard table, `ImportSheet` preview, exports.
+- `src/lib/ui/StudentChip.svelte` (`name`, `photo?`, `size`, `stack?`, snippets `after` = inline after the name, `children` = lines under it) renders `Avatar` + FULL name and honors `$display.showAvatars`. Names wrap (`overflow-wrap: break-word`), never "…". Styled from the parent with CSS vars `--chip-name-size`, `--chip-name-weight`, `--chip-gap`.
+- `Avatar.svelte` (`name`, `photo?`, `size`) → photo `<img>` or initials circle (tone hashed from name, `initials()` in `names.ts`).
+- Uses StudentChip (toggle applies): ClassView list, Assess list (attendance + all categories), GradeItem list + fast mode, Home search results, Dashboard flagged, Private list, Seating seats (`stack`), tray chips, drag ghost.
+- VirtualList row heights switch with the toggle: ClassView 68/56, Assess 80/74, GradeItem 68/60 (avatars on/off).
+- Seating: seats show avatar above the full name; "Whole room" + avatars on = circle only (as before); "Whole room" + avatars off = full name, or plain initials when a seat is narrower than 52px (container query).
+- Always show the avatar (single-student views, not lists): StudentView hero, PrivateStudent hero, SeatSheet, StudentSheet photo editor.
+- No avatar, name only (wraps, no ellipsis): Marks table `.nm`, Grades CA tab `.carow .nm`, Dashboard table, `ImportSheet` preview, exports.
 
 ## Mark entry screens
 - `routes/GradeItem.svelte` list mode — `<input class="mark num" inputmode="decimal" enterkeyhint="next" data-mark-idx={i}>`, commits on change/blur, Enter → next `data-mark-idx` (only rendered rows exist: VirtualList). Absent toggle button per row.
@@ -86,8 +82,8 @@ One shared component: `src/lib/ui/Avatar.svelte` (`name`, `photo?`, `size`) → 
 
 ## Settings
 - `AppSettings` in `domain/settings.ts`, defaults `DEFAULT_SETTINGS`; store `settings` + `updateSettings(partial)` (writes Dexie `settings/app`, outbox → synced). Missing fields filled from defaults on load (safe to add optional fields).
-- Screens: `routes/Settings.svelte` — stacked `<section class="card group">` blocks with `<h2>` + `Segmented`/`.toggle`/`.field` controls (Account, Language, Theme, Teacher name, Semesters, Notifications, Private PIN, demo data, version). `routes/Scoring.svelte` — CA weights, max penalties, step, attendance values, rounding.
-- No device-only display-settings module yet (Phase 1 creates `ta.display.v1`).
+- Screens: `routes/Settings.svelte` — stacked `<section class="card group">` blocks with `<h2>` + `Segmented`/`.toggle`/`.field` controls (Account, Language, Theme, Display, Teacher name, Semesters, Notifications, Private PIN, demo data, version). `routes/Scoring.svelte` — CA weights, max penalties, step, attendance values, rounding.
+- Device-only display prefs: `stores/display.ts` — `display` store + `updateDisplay(patch)`, localStorage `ta.display.v1` `{ showAvatars: true }`, NOT synced; `parseDisplay` fills missing/invalid fields from `DEFAULT_DISPLAY` (add Phase 2 fields there). Toggle UI: Settings → "Display" section (`#display`).
 
 ## Continuous Assessment today
 Two different formulas coexist:
@@ -119,7 +115,7 @@ Two different formulas coexist:
 - Backup format number and `parseBackup` validation (bumping `BACKUP_FORMAT` makes older app versions refuse new backups).
 - `ta.prefs` + pre-paint script in `index.html`; `applyDocumentPrefs` (direction comes only from language).
 - PIN hashing (`domain/private.ts`) and Private/High School separation (`HIGH_SCHOOL_TABLES` vs `PRIVATE_TABLES`).
-- VirtualList fixed row heights (longer names must fit or ellipsize, not grow the row).
+- VirtualList fixed row heights (longer names must wrap within the row, not grow it; a different constant per display mode is fine).
 - `parseMark()` 0–20 range is used by every mark screen and the fast keypad; change by adding a max parameter, not by editing the default behavior.
 - Seating pointer/drag code (`touch-action`, long-press) — fragile on touch.
 
@@ -135,7 +131,7 @@ Two different formulas coexist:
 9. Keep this file short. Edit sections rather than appending history.
 
 ## Phase log
-- [ ] Phase 1: Avatar toggle (full names)
+- [x] Phase 1: Avatar toggle (full names)
 - [ ] Phase 2: Flip list layout
 - [ ] Phase 3: Keyboard navigation for mark entry
 - [ ] Phase 4: Results (paste/import) and CA

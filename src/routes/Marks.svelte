@@ -232,7 +232,8 @@
   .colh :global(svg) { color: var(--ink); flex: none; }
   .colh bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .nm { border: 0; background: none; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; text-align: start; font-weight: 650; color: var(--text); padding: 0; }
-  .nm bdi { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Full name, wrapped (never cut with …). */
+  .nm bdi { font-size: .88rem; line-height: 1.18; overflow-wrap: break-word; padding-block: 4px; }
   .idx { width: 20px; flex: none; color: var(--text-3); font-size: .78rem; text-align: center; }
   .cell { width: 64px; min-height: 44px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface-2); text-align: center; font-weight: 800; font-size: 1rem; outline: none; color: var(--text); }
   .cell:focus { border-color: var(--accent-strong); background: var(--surface); }

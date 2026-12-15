@@ -9,6 +9,9 @@
   import type { SeatingLayout, Student } from '../lib/db/types';
   import Icon from '../lib/ui/Icon.svelte';
   import Avatar from '../lib/ui/Avatar.svelte';
+  import StudentChip from '../lib/ui/StudentChip.svelte';
+  import { display } from '../lib/stores/display';
+  import { initials } from '../lib/domain/names';
   import Sheet from '../lib/ui/Sheet.svelte';
   import SeatSheet from '../lib/forms/SeatSheet.svelte';
 
@@ -186,7 +189,6 @@
     commit([]);
     toast($t('seat.cleared'), { actionLabel: $t('common.undo'), action: () => commit(prev) });
   }
-  const first = (n: string) => n.trim().split(/\s+/)[0];
   const dragName = $derived(drag?.active ? byId.get(drag.id) : undefined);
   const pickedName = $derived(picked ? byId.get(picked)?.name ?? '' : '');
 </script>
@@ -237,7 +239,7 @@
         </div>
       {/if}
 
-      <section class="room card" class:fit class:flip>
+      <section class="room card" class:fit class:flip class:noav={!$display.showAvatars}>
         <!-- Rows of 2-seat tables. Nothing is forced left-to-right, so in Arabic the whole room mirrors (table 1 and each first seat on the right). -->
         <div class="desk"><Icon name="user" size={16} />{$t('seat.desk')}</div>
         <div class="scroll" bind:this={scroller}>
@@ -257,8 +259,11 @@
                           aria-label={s ? $t('seat.seatWith', { seat: seatLabel(i), name: s.name }) : $t('seat.seatEmpty', { seat: seatLabel(i) })}
                           onpointerdown={(e) => s && down(e, s.id, i)} onclick={() => tapSeat(i)} oncontextmenu={(e) => e.preventDefault()}>
                           {#if s}
-                            <Avatar name={s.name} photo={s.photo} size={fit ? 22 : 30} />
-                            {#if !fit}<span class="sn" dir="auto">{first(s.name)}</span>{/if}
+                            <!-- Whole-room view with avatars: circle only (as before). Otherwise the FULL name, wrapped, under the avatar. -->
+                            {#if fit && $display.showAvatars}<Avatar name={s.name} photo={s.photo} size={22} />
+                            {:else}<StudentChip name={s.name} photo={s.photo} size={30} stack />
+                              <!-- Whole room without avatars on a narrow screen: seats are too thin for a readable name, so plain initials (full name is in the seat's label and sheet). -->
+                              {#if fit}<span class="ini" aria-hidden="true">{initials(s.name)}</span>{/if}{/if}
                           {:else}<Icon name="plus" size={fit ? 12 : 16} />{/if}
                         </button>
                       {/each}
@@ -280,7 +285,7 @@
             {#each tray as s (s.id)}
               <button class="st" class:picked={picked === s.id} class:dragging={drag?.active && drag.id === s.id} aria-pressed={picked === s.id}
                 onpointerdown={(e) => down(e, s.id, null)} onclick={() => tapTray(s.id)} oncontextmenu={(e) => e.preventDefault()}>
-                <Avatar name={s.name} photo={s.photo} size={28} /><bdi>{s.name}</bdi>
+                <StudentChip name={s.name} photo={s.photo} size={28} />
               </button>
             {/each}
           </div>
@@ -293,7 +298,7 @@
 </div>
 
 {#if dragName && drag}
-  <div class="dragghost" style="left:{drag.x}px; top:{drag.y}px" aria-hidden="true"><Avatar name={dragName.name} photo={dragName.photo} size={34} /><bdi>{first(dragName.name)}</bdi></div>
+  <div class="dragghost" style="left:{drag.x}px; top:{drag.y}px" aria-hidden="true"><StudentChip name={dragName.name} photo={dragName.photo} size={34} /></div>
 {/if}
 
 {#if sheetStudent && $currentSemester}
@@ -349,7 +354,7 @@
   .row { display: flex; align-items: stretch; gap: 8px; }
   .rlab { flex: none; width: 16px; display: grid; place-items: center; font-size: .72rem; font-weight: 750; color: var(--text-3); }
   /* A table: a rounded desktop holding two seats, with its number underneath. */
-  .table { flex: 1 0 96px; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 14px; background: var(--surface-2); box-shadow: inset 0 -3px 0 var(--line); }
+  .table { flex: 1 0 128px; display: flex; flex-direction: column; gap: 3px; padding: 4px; border-radius: 14px; background: var(--surface-2); box-shadow: inset 0 -3px 0 var(--line); }
   .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 4px; }
   .tno { text-align: center; font-size: .62rem; font-weight: 750; color: var(--text-3); line-height: 1.1; padding-bottom: 2px; }
   .seat { min-height: 60px; border-radius: 10px; border: 1.5px dashed var(--line); background: var(--surface); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 2px; color: var(--text-3); min-width: 0;
@@ -360,13 +365,22 @@
   .seat.picked { outline: 3px solid var(--teal-ink); outline-offset: 1px; }
   .seat.over { outline: 3px solid var(--accent); outline-offset: 1px; background: var(--accent-soft); }
   .seat.dragging, .st.dragging { opacity: .35; }
-  .sn { font-size: .68rem; font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.2; }
+  /* Full names wrap inside the seat (2 lines, more for very long names); the row grows with its tallest seat. */
+  .seat { --chip-name-size: .62rem; --chip-name-weight: 700; }
+  .seat :global(.sc) { flex: none; width: 100%; }
+  .seat { overflow: hidden; }
+  .noav .seat { min-height: 46px; padding: 4px 3px; }
   /* Whole room: everything fits the width, smaller seats without names. */
   .fit .row { gap: 4px; }
   .fit .rlab { width: 12px; }
   .fit .table { flex: 1 1 0; min-width: 0; padding: 2px; border-radius: 9px; gap: 1px; }
   .fit .pair { gap: 2px; }
-  .fit .seat { min-height: 34px; border-radius: 7px; padding: 1px; }
+  .fit .seat { min-height: 34px; border-radius: 7px; padding: 1px; --chip-name-size: .56rem; container-type: inline-size; }
+  .ini { display: none; font-size: .62rem; font-weight: 800; }
+  @container (max-width: 52px) {
+    .seat :global(.sc) { display: none; }
+    .ini { display: block; }
+  }
   .fit .tno { font-size: .55rem; }
   /* Flipped (teacher's view): reverse rows, tables and the two seats of each table; desk goes to the bottom. */
   .room.flip { display: flex; flex-direction: column-reverse; }
@@ -381,10 +395,11 @@
   .tray h2 { font-size: 1rem; }
   .hint { color: var(--text-2); font-size: .82rem; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .st { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px 4px 4px; padding-inline: 4px 12px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 650; font-size: .85rem; color: var(--text);
+  .st { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px 4px 4px; padding-inline: 4px 12px; border-radius: 22px; border: 1.5px solid var(--line); background: var(--surface); max-width: 100%; color: var(--text); --chip-gap: 6px; --chip-name-size: .85rem;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; cursor: grab; }
   .st.picked { border-color: var(--teal-ink); background: var(--teal); }
-  .dragghost { position: fixed; z-index: 80; pointer-events: none; transform: translate(-50%, -120%); display: flex; align-items: center; gap: 6px; background: var(--surface); border-radius: 999px; padding: 4px 12px 4px 4px; box-shadow: var(--shadow-2); font-weight: 700; font-size: .85rem; }
+  .noav ~ .tray .st { padding-inline: 12px; min-height: 40px; }
+  .dragghost { position: fixed; z-index: 80; pointer-events: none; transform: translate(-50%, -120%); display: flex; align-items: center; gap: 6px; background: var(--surface); border-radius: 999px; padding: 4px 12px 4px 4px; padding-inline: 4px 12px; max-width: 240px; box-shadow: var(--shadow-2); --chip-gap: 6px; --chip-name-size: .85rem; --chip-name-weight: 700; }
   .stepper { flex-direction: row; align-items: center; justify-content: space-between; }
   .stp { display: flex; align-items: center; gap: 14px; }
   .stp .num { min-width: 24px; text-align: center; font-weight: 800; font-size: 1.1rem; }

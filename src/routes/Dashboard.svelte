@@ -10,7 +10,7 @@
   import { CAT_TONE } from '../lib/domain/categories';
   import Icon, { type IconName } from '../lib/ui/Icon.svelte';
   import SemesterChip from '../lib/ui/SemesterChip.svelte';
-  import Avatar from '../lib/ui/Avatar.svelte';
+  import StudentChip from '../lib/ui/StudentChip.svelte';
 
   // Everything is computed on this device from local data; nothing is sent anywhere.
   let sel = $state($route.query.get('class') ?? 'all');
@@ -124,15 +124,14 @@
             {@const st = roster.find((s) => s.id === f.student.id)}
             <li>
               <button class="frow" onclick={() => go('student/' + f.student.id)}>
-                <Avatar name={f.student.name} photo={st?.photo} size={40} />
-                <span class="fb">
-                  <span class="fn"><bdi>{f.student.name}</bdi>{#if sel === 'all' && st}<small> · <bdi>{className.get(st.classId)}</bdi></small>{/if}</span>
+                <StudentChip name={f.student.name} photo={st?.photo} size={40}>
+                  {#snippet after()}{#if sel === 'all' && st}<small class="fcl"><bdi>{className.get(st.classId)}</bdi></small>{/if}{/snippet}
                   <span class="reasons">
                     {#each f.reasons as r (r.kind)}
                       <span class="rc" style="--tile:var(--{rTone[r.kind]}); --ink:var(--{rTone[r.kind]}-ink)"><Icon name={rIcon[r.kind]} size={14} />{reasonText(r)}</span>
                     {/each}
                   </span>
-                </span>
+                </StudentChip>
                 <span class="chev"><Icon name="chevron" size={18} /></span>
               </button>
             </li>
@@ -280,10 +279,9 @@
   .ok { display: flex; align-items: center; gap: 8px; justify-content: center; color: var(--accent-strong); }
   .flags { list-style: none; margin: 0; padding: 0; }
   .frow { width: 100%; border: 0; background: none; display: flex; align-items: center; gap: 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); text-align: start; color: var(--text); }
-  .fb { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  .fn { font-weight: 700; }
-  .fn small { color: var(--text-2); font-weight: 600; }
-  .reasons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .frow { --chip-name-weight: 700; --chip-gap: 12px; }
+  .fcl { color: var(--text-2); font-weight: 600; font-size: .8rem; }
+  .reasons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 3px; }
   .rc { display: inline-flex; align-items: center; gap: 5px; background: var(--tile); color: var(--text); border-radius: 999px; padding: 4px 10px; font-size: .78rem; font-weight: 650; }
   .rc :global(svg) { color: var(--ink); }
   .chev { color: var(--text-3); }

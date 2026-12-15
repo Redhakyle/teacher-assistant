@@ -7,7 +7,8 @@
   import { markStats, parseMark, setMark, entryId } from '../lib/domain/grades';
   import type { GradedItem, GradeEntry, Student } from '../lib/db/types';
   import Icon from '../lib/ui/Icon.svelte';
-  import Avatar from '../lib/ui/Avatar.svelte';
+  import StudentChip from '../lib/ui/StudentChip.svelte';
+  import { display } from '../lib/stores/display';
   import Segmented from '../lib/ui/Segmented.svelte';
   import VirtualList from '../lib/ui/VirtualList.svelte';
 
@@ -128,12 +129,11 @@
       <p class="empty">{$t('class.noStudents')}</p>
     {:else if mode === 'list'}
       <div class="card listcard">
-        <VirtualList items={roster} rowHeight={68} key={(s: Student) => s.id} label={$t('class.studentList')}>
+        <VirtualList items={roster} rowHeight={$display.showAvatars ? 68 : 60} key={(s: Student) => s.id} label={$t('class.studentList')}>
           {#snippet row(s: Student, i: number)}
             {@const e = byStudent.get(s.id)}
             <div class="lrow">
-              <Avatar name={s.name} photo={s.photo} size={38} />
-              <span class="nm"><bdi>{s.name}</bdi></span>
+              <StudentChip name={s.name} photo={s.photo} size={38} />
               {#if e?.absent}
                 <span class="abs">{$t('att.absent')}</span>
               {:else}
@@ -154,8 +154,9 @@
       {@const e = byStudent.get(cur.id)}
       <section class="fast card" bind:this={fastEl}>
         <div class="who">
-          <Avatar name={cur.name} photo={cur.photo} size={56} />
-          <div><strong class="fn"><bdi>{cur.name}</bdi></strong><span class="pos num">{idx + 1} / {roster.length}{e?.absent ? ' · ' + $t('att.absent') : ''}</span></div>
+          <StudentChip name={cur.name} photo={cur.photo} size={56}>
+            <span class="pos num">{idx + 1} / {roster.length}{e?.absent ? ' · ' + $t('att.absent') : ''}</span>
+          </StudentChip>
         </div>
         <div class="display num" class:err aria-live="polite" dir="ltr">{draft || '—'}<small>/20</small></div>
         {#if err}<p class="errtxt">{$t('grades.invalid')}</p>{/if}
@@ -191,7 +192,6 @@
   .controls { display: flex; flex-direction: column; gap: 10px; margin: 14px 0; }
   .listcard { padding: 2px 8px; }
   .lrow { height: 100%; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); }
-  .nm { flex: 1; min-width: 0; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .mark { width: 72px; min-height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface-2); text-align: center; font-weight: 800; font-size: 1.05rem; outline: none; }
   .mark:focus { border-color: var(--ink); background: var(--surface); }
   .mark.bad { border-color: var(--danger); color: var(--danger); }
@@ -202,8 +202,7 @@
   .absbtn.on { background: var(--danger); border-color: var(--danger); color: var(--on-strong); }
   .hint { color: var(--text-3); font-size: .8rem; text-align: center; margin-top: 10px; }
   .fast { scroll-margin-top: 12px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; max-width: 460px; margin-inline: auto; }
-  .who { display: flex; align-items: center; gap: 12px; }
-  .fn { font-size: 1.2rem; display: block; }
+  .who { display: flex; align-items: center; --chip-gap: 12px; --chip-name-size: 1.12rem; --chip-name-weight: 750; }
   .pos { color: var(--text-2); font-size: .85rem; }
   .display { text-align: center; font-size: 3rem; font-weight: 800; background: var(--tile); border-radius: var(--r-md); padding: 8px; }
   .display small { font-size: 1.1rem; color: var(--text-2); }

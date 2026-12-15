@@ -12,7 +12,8 @@
   import { CAT_TONE, CAT_ICON } from '../lib/domain/categories';
   import { CATEGORIES, type Category, type AssessmentEvent, type AttendanceRecord, type Student } from '../lib/db/types';
   import Icon from '../lib/ui/Icon.svelte';
-  import Avatar from '../lib/ui/Avatar.svelte';
+  import StudentChip from '../lib/ui/StudentChip.svelte';
+  import { display } from '../lib/stores/display';
   import VirtualList from '../lib/ui/VirtualList.svelte';
   import SemesterChip from '../lib/ui/SemesterChip.svelte';
   import Segmented from '../lib/ui/Segmented.svelte';
@@ -183,22 +184,20 @@
       <p class="empty">{$t('search.none')}</p>
     {:else}
       <div class="card listcard">
-        <VirtualList items={list} rowHeight={80} key={(s: Student) => s.id} label={$t('class.studentList')}>
+        <VirtualList items={list} rowHeight={$display.showAvatars ? 80 : 74} key={(s: Student) => s.id} label={$t('class.studentList')}>
           {#snippet row(s: Student)}
             {@const tl = tallies.get(s.id)!}
               {@const c = tl[cat]}
               {@const sc = categoryScore(c.net, weight, maxPen)}
               <div class="trow">
                 <button class="who" onclick={() => go('student/' + s.id)}>
-                  <Avatar name={s.name} photo={s.photo} size={40} />
-                  <span class="mid">
-                    <span class="nm"><bdi>{s.name}</bdi></span>
+                  <StudentChip name={s.name} photo={s.photo} size={40}>
                     <span class="meta">
                       <span class="progress"><span style="inline-size:{weight ? (sc / weight) * 100 : 0}%"></span></span>
                       <span class="sc num">{one(sc)}<small>/{weight}</small></span>
                     </span>
                     <span class="pm num" dir="ltr"><span class="p">+{c.plus}</span> <span class="m">−{c.minus}</span></span>
-                  </span>
+                  </StudentChip>
                 </button>
                 <button class="pmb minus" use:longpress={() => (reasonFor = { student: s, value: -1 })} onclick={() => doTap(s, -1)}
                   aria-label={$t('assess.minusFor', { name: s.name })}><Icon name="minus" size={26} stroke={2.6} /></button>
@@ -251,13 +250,12 @@
 
   .trow { height: 100%; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--line); }
   .who { flex: 1; min-width: 0; height: 100%; border: 0; background: none; display: flex; align-items: center; gap: 10px; text-align: start; padding: 0 2px; }
-  .mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .nm { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .meta { display: flex; align-items: center; gap: 8px; }
   .meta .progress { flex: 1; max-width: 120px; color: var(--ink); height: 5px; }
   .sc { font-weight: 800; font-size: .9rem; }
   .sc small { font-size: .72rem; color: var(--text-3); }
-  .pm { font-size: .75rem; font-weight: 700; text-align: start; }
+  .pm { font-size: .75rem; font-weight: 700; text-align: start; line-height: 1.1; }
+  .who { --chip-name-size: .88rem; }
   :global([dir='rtl']) .pm { text-align: right; }
   .p { color: var(--mint-ink); } .m { color: var(--danger); }
   .pmb {

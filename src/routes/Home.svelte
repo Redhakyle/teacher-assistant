@@ -6,7 +6,7 @@
   import SyncChip from '../lib/ui/SyncChip.svelte';
   import BackupNudge from '../lib/ui/BackupNudge.svelte';
   import SemesterChip from '../lib/ui/SemesterChip.svelte';
-  import Avatar from '../lib/ui/Avatar.svelte';
+  import StudentChip from '../lib/ui/StudentChip.svelte';
   import { classes, students, studentCounts } from '../lib/stores/data';
   import { openSheet } from '../lib/stores/sheets';
   import { normName } from '../lib/domain/names';
@@ -96,8 +96,7 @@
     {/each}
     {#each foundStudents as s (s.id)}
       <button class="rrow" onclick={() => go('student/' + s.id)}>
-        <Avatar name={s.name} photo={s.photo} size={40} />
-        <span class="rn"><bdi>{s.name}</bdi></span><span class="rs"><bdi>{className.get(s.classId) ?? ''}</bdi></span>
+        <StudentChip name={s.name} photo={s.photo} size={40} /><span class="rs"><bdi>{className.get(s.classId) ?? ''}</bdi></span>
       </button>
     {/each}
     {#if !foundClasses.length && !foundStudents.length}<p class="empty">{$t('search.none')}</p>{/if}
@@ -267,8 +266,9 @@
   .crow:last-child, .rrow:last-child { border: 0; }
   .lb { width: 42px; height: 42px; border-radius: 12px; background: var(--tile); color: var(--ink); display: grid; place-items: center; flex: none; }
   .ct { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .cn, .rn { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rn { flex: 1; min-width: 0; }
+  .cn { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rrow { --chip-name-weight: 700; --chip-gap: 12px; }
+  .rs { flex: none; max-width: 40%; text-align: end; }
   .cs, .rs { font-size: .82rem; color: var(--text-2); }
   .cc { font-size: .82rem; font-weight: 700; color: var(--accent-strong); background: var(--accent-soft); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
   .chev2 { color: var(--text-3); }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t, fmt } from '../lib/i18n';
   import Icon from '../lib/ui/Icon.svelte';
-  import Avatar from '../lib/ui/Avatar.svelte';
+  import StudentChip from '../lib/ui/StudentChip.svelte';
   import Segmented from '../lib/ui/Segmented.svelte';
   import PinPad from '../lib/ui/PinPad.svelte';
   import { settings } from '../lib/stores/settings';
@@ -80,9 +80,9 @@
           {@const b = $balances.get(s.id)}
           <button class="pcard card" class:inactive={!s.active} onclick={() => go('vip/' + s.id)}>
             <div class="top">
-              <Avatar name={s.name} size={44} />
-              <span class="who"><strong><bdi>{s.name}</bdi></strong>
-                <small>{s.kind === 'group' ? $t('vip.group') : $t('vip.individual')} · <span dir="ltr">{fmtDuration(Math.round((b?.hoursTaught ?? 0) * 60))}</span> {$t('vip.taughtShort')}{s.active ? '' : ' · ' + $t('vip.inactive')}</small></span>
+              <StudentChip name={s.name} size={44}>
+                <small class="sub">{s.kind === 'group' ? $t('vip.group') : $t('vip.individual')} · <span dir="ltr">{fmtDuration(Math.round((b?.hoursTaught ?? 0) * 60))}</span> {$t('vip.taughtShort')}{s.active ? '' : ' · ' + $t('vip.inactive')}</small>
+              </StudentChip>
               <span class="bal num" class:owing={b?.status === 'owing'} class:credit={b?.status === 'credit'}>
                 <small>{b?.status === 'owing' ? $t('vip.owes') : b?.status === 'credit' ? $t('vip.credit') : $t('vip.settled')}</small>
                 {b && b.status !== 'settled' ? money(b.balance) : '✓'}
@@ -123,9 +123,8 @@
   .pcard { border: 0; width: 100%; text-align: start; display: flex; flex-direction: column; gap: 10px; color: var(--text); }
   .pcard.inactive { opacity: .6; }
   .top { display: flex; align-items: center; gap: 12px; }
-  .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .who strong { font-size: 1.02rem; }
-  .who small { color: var(--text-2); font-size: .8rem; }
+  .top { --chip-gap: 12px; --chip-name-size: .98rem; --chip-name-weight: 700; }
+  .sub { color: var(--text-2); font-size: .8rem; }
   .bal { display: flex; flex-direction: column; align-items: flex-end; font-weight: 800; font-size: 1.05rem; color: var(--accent-strong); }
   .bal small { font-size: .7rem; font-weight: 650; color: var(--text-2); }
   .bal.owing { color: var(--danger); }

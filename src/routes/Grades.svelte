@@ -219,7 +219,7 @@
   .carow { width: 100%; min-height: 52px; border: 0; background: none; display: flex; align-items: center; gap: 10px; padding: 0 4px; border-bottom: 1px solid var(--line); text-align: start; color: var(--text); }
   .carow:last-child { border-bottom: 0; }
   .carow .idx { width: 22px; color: var(--text-3); font-size: .8rem; text-align: center; flex: none; }
-  .carow .nm { flex: 1; min-width: 0; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .carow .nm { flex: 1; min-width: 0; font-weight: 650; font-size: .9rem; line-height: 1.18; overflow-wrap: break-word; padding-block: 6px; }
   .cav { font-weight: 800; font-size: 1.05rem; min-width: 48px; text-align: center; background: var(--surface-2); border-radius: 10px; padding: 6px 8px; }
   .cahint { color: var(--text-3); font-size: .8rem; text-align: center; margin-top: 10px; }
   .expnote { color: var(--text-2); font-size: .85rem; margin-bottom: 12px; }

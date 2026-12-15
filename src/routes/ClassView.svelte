@@ -6,7 +6,8 @@
   import { normName } from '../lib/domain/names';
   import { levelName, levelTone } from '../lib/domain/labels';
   import Icon from '../lib/ui/Icon.svelte';
-  import Avatar from '../lib/ui/Avatar.svelte';
+  import StudentChip from '../lib/ui/StudentChip.svelte';
+  import { display } from '../lib/stores/display';
   import Segmented from '../lib/ui/Segmented.svelte';
   import VirtualList from '../lib/ui/VirtualList.svelte';
   import SemesterChip from '../lib/ui/SemesterChip.svelte';
@@ -84,16 +85,17 @@
       <p class="empty">{$t('search.none')}</p>
     {:else}
       <div class="card listcard">
-        <VirtualList items={list} rowHeight={68} key={(s: Student) => s.id} label={$t('class.studentList')}>
+        <VirtualList items={list} rowHeight={$display.showAvatars ? 68 : 56} key={(s: Student) => s.id} label={$t('class.studentList')}>
           {#snippet row(s: Student, i: number)}
             <button class="srow" onclick={() => go('student/' + s.id)}>
               <span class="idx num">{i + 1}</span>
-              <Avatar name={s.name} photo={s.photo} size={42} />
-              <span class="nm"><span dir="auto" class="n">{s.name}</span>
-                {#if s.groupId && groupName.get(s.groupId)}<span class="g">{groupName.get(s.groupId)}</span>{/if}
-                {#if s.notes}<span class="dot" title={$t('student.notes')}></span>{/if}
-                {#if !s.active}<span class="g off">{$t('student.inactive')}</span>{/if}
-              </span>
+              <StudentChip name={s.name} photo={s.photo} size={42}>
+                {#snippet after()}
+                  {#if s.groupId && groupName.get(s.groupId)}<span class="g">{groupName.get(s.groupId)}</span>{/if}
+                  {#if s.notes}<span class="dot" title={$t('student.notes')}></span>{/if}
+                  {#if !s.active}<span class="g off">{$t('student.inactive')}</span>{/if}
+                {/snippet}
+              </StudentChip>
               <span class="chev"><Icon name="chevron" size={18} /></span>
             </button>
           {/snippet}
@@ -126,8 +128,7 @@
   .srow { width: 100%; height: 100%; border: 0; background: none; display: flex; align-items: center; gap: 12px; padding: 0 8px; text-align: start; border-bottom: 1px solid var(--line); }
   .srow:active { background: var(--surface-2); }
   .idx { width: 22px; color: var(--text-3); font-size: .8rem; text-align: center; }
-  .nm { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
-  .n { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .srow { --chip-name-weight: 600; --chip-name-size: .92rem; }
   .g { font-size: .72rem; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); flex: none; }
   .g.off { color: var(--danger); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); flex: none; }
