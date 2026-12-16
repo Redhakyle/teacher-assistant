@@ -1,6 +1,7 @@
 <script lang="ts">
   import Sheet from '../ui/Sheet.svelte';
   import Icon from '../ui/Icon.svelte';
+  import StudentChip from '../ui/StudentChip.svelte';
   import { t } from '../i18n';
   import { groups, students } from '../stores/data';
   import { addGroup, renameGroup, deleteGroup, updateStudent } from '../domain/school';
@@ -47,7 +48,7 @@
       <ul class="assign flip-list">
         {#each classStudents as s (s.id)}
           <li>
-            <span dir="auto">{s.name}</span>
+            <StudentChip name={s.name} photo={s.photo} size={32} />
             <select class="input sm" value={s.groupId ?? ''} aria-label={$t('student.group')}
               onchange={(e) => updateStudent(s.id, { groupId: (e.target as HTMLSelectElement).value || undefined })}>
               <option value="">—</option>
@@ -66,5 +67,6 @@
   .n { min-width: 28px; text-align: center; color: var(--text-2); font-weight: 700; }
   .assign { list-style: none; margin: 0; padding: 0; max-height: 45dvh; overflow: auto; }
   .assign li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
-  .sm { width: auto; min-width: 90px; min-height: 44px; }
+  .assign li > :global(.sc) { --chip-gap: 8px; }
+  .sm { flex: none; width: auto; min-width: 90px; min-height: 44px; }
 </style>
