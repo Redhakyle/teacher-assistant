@@ -254,9 +254,9 @@
   .meta .progress { flex: 1; max-width: 120px; color: var(--ink); height: 5px; }
   .sc { font-weight: 800; font-size: .9rem; }
   .sc small { font-size: .72rem; color: var(--text-3); }
-  .pm { font-size: .75rem; font-weight: 700; text-align: start; line-height: 1.1; }
+  /* dir="ltr" keeps "+2 −1" in order; align it on the row's start side (language side, or mirrored when flipped). */
+  .pm { font-size: .75rem; font-weight: 700; text-align: var(--list-start); line-height: 1.1; }
   .who { --chip-name-size: .88rem; }
-  :global([dir='rtl']) .pm { text-align: right; }
   .p { color: var(--mint-ink); } .m { color: var(--danger); }
   .pmb {
     width: var(--tap-lg); height: var(--tap-lg); border-radius: 18px; border: 0; flex: none; display: grid; place-items: center;

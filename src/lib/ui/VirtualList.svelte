@@ -26,7 +26,7 @@
 </script>
 
 <svelte:window onscroll={schedule} onresize={schedule} />
-<div class="vl" role="list" aria-label={label} bind:this={el} style="height:{items.length * rowHeight}px">
+<div class="vl flip-list" role="list" aria-label={label} bind:this={el} style="height:{items.length * rowHeight}px">
   {#each visible as it, i (key(it))}
     <div class="vr" role="listitem" style="transform:translateY({(start + i) * rowHeight}px);height:{rowHeight}px">
       {@render row(it, start + i)}

@@ -75,13 +75,13 @@
         <label class="search"><Icon name="search" size={20} /><input type="search" bind:value={q} placeholder={$t('vip.search')} aria-label={$t('vip.search')} /></label>
       {/if}
 
-      <div class="list">
+      <div class="list flip-list">
         {#each list as s (s.id)}
           {@const b = $balances.get(s.id)}
           <button class="pcard card" class:inactive={!s.active} onclick={() => go('vip/' + s.id)}>
             <div class="top">
               <StudentChip name={s.name} size={44}>
-                <small class="sub">{s.kind === 'group' ? $t('vip.group') : $t('vip.individual')} · <span dir="ltr">{fmtDuration(Math.round((b?.hoursTaught ?? 0) * 60))}</span> {$t('vip.taughtShort')}{s.active ? '' : ' · ' + $t('vip.inactive')}</small>
+                <small class="sub flip-text">{s.kind === 'group' ? $t('vip.group') : $t('vip.individual')} · <span dir="ltr">{fmtDuration(Math.round((b?.hoursTaught ?? 0) * 60))}</span> {$t('vip.taughtShort')}{s.active ? '' : ' · ' + $t('vip.inactive')}</small>
               </StudentChip>
               <span class="bal num" class:owing={b?.status === 'owing'} class:credit={b?.status === 'credit'}>
                 <small>{b?.status === 'owing' ? $t('vip.owes') : b?.status === 'credit' ? $t('vip.credit') : $t('vip.settled')}</small>
@@ -91,7 +91,7 @@
             <div class="bar" role="img" aria-label={$t('vip.paidOf', { paid: $fmt.money(b?.paid ?? 0), owed: $fmt.money(b?.owed ?? 0) })}>
               <span style="inline-size:{(b?.paidRatio ?? 0) * 100}%"></span>
             </div>
-            <div class="foot num"><span>{$t('vip.paidShort')} {$fmt.money(b?.paid ?? 0)}</span><span>{$t('vip.owedShort')} {$fmt.money(b?.owed ?? 0)}</span></div>
+            <div class="foot num"><span class="flip-text">{$t('vip.paidShort')} {$fmt.money(b?.paid ?? 0)}</span><span class="flip-text">{$t('vip.owedShort')} {$fmt.money(b?.owed ?? 0)}</span></div>
           </button>
         {:else}
           <p class="empty">{$t('vip.noneFilter')}</p>

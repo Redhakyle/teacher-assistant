@@ -86,3 +86,31 @@ textarea.input { padding: 12px 16px; min-height: 160px; resize: vertical; line-h
 }
 .toggle { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--tap); font-weight: 600; }
 .toggle input { width: 24px; height: 24px; accent-color: var(--accent); }
+
+/* ---------- Flip list layout (device-only switch, stores/display.ts sets <html data-flip>) ----------
+   --doc-dir   reading direction of the language (from <html dir>, never changed by the flip).
+   --list-dir  direction lists and tables are laid out in: --doc-dir, reversed when data-flip="true".
+   --list-start / --list-end  the physical side (left|right) where a list row starts / ends.
+   Put .flip-list on a list or table CONTAINER only (never on the page, header, nav or seating chart):
+   it sets `direction`, so flex rows, logical margins/padding/borders, text-align:start, sticky
+   inset-inline-start and table column order all mirror together. Inside it:
+   .flip-text  text that must keep the language's reading order (labels, sentences, dates).
+   .ltr-num    a pure number ("12.5", "-3", "+2 −1") that must never reorder. */
+:root { --doc-dir: ltr; --list-dir: ltr; --list-start: left; --list-end: right; }
+:root[dir='rtl'] { --doc-dir: rtl; --list-dir: rtl; --list-start: right; --list-end: left; }
+:root[dir='ltr'][data-flip='true'] { --list-dir: rtl; --list-start: right; --list-end: left; }
+:root[dir='rtl'][data-flip='true'] { --list-dir: ltr; --list-start: left; --list-end: right; }
+.flip-list { direction: var(--list-dir); }
+.flip-text { direction: var(--doc-dir); unicode-bidi: isolate; text-align: var(--list-start); }
+.ltr-num { direction: ltr; unicode-bidi: isolate; text-align: var(--list-start); }
+
+/* ---------- Keyboard mark entry (src/lib/ui/markNav.ts) ----------
+   .nav-row = one student's row in a mark screen. The row holding the focused field is highlighted
+   (computer only: pointer devices; phones keep their look). scroll-margin keeps the field clear of the
+   bottom nav and, in the Marks table, of the sticky name column when moving with the keyboard. */
+@media (hover: hover) and (pointer: fine) {
+  .nav-row:focus-within { background: var(--accent-soft); }
+  tr.nav-row:focus-within > :is(th, td) { background: var(--accent-soft); }
+}
+.nav-row { scroll-margin-block: 16px 110px; }
+tr.nav-row > td { scroll-margin-block: 16px 110px; scroll-margin-inline-start: 210px; }

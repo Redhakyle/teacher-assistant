@@ -80,13 +80,13 @@
     <Segmented label={$t('vip.history')} bind:value={tab}
       options={[{ value: 'sessions', label: $t('vip.sessionsN', { n: sessions.length }) }, { value: 'payments', label: $t('vip.paymentsN', { n: payments.length }) }]} />
 
-    <div class="card list">
+    <div class="card list flip-list">
       {#if tab === 'sessions'}
         {#each sessions as x (x.id)}
           <button class="row" onclick={() => openSheet({ kind: 'privSession', id: x.id })}>
             <span class="st" class:cancel={x.status === 'cancelled'}><Icon name={x.status === 'cancelled' ? 'close' : 'check'} size={16} /></span>
-            <span class="body"><strong>{d(x.date)}</strong>
-              <small>{x.status === 'cancelled' ? $t('vip.cancelled') : $t('vip.taught')}{x.reason ? ' · ' : ''}{#if x.reason}<bdi>{x.reason}</bdi>{/if}{x.rescheduledTo ? ' · ' + $t('vip.movedTo', { d: d(x.rescheduledTo) }) : ''}</small></span>
+            <span class="body"><strong class="flip-text">{d(x.date)}</strong>
+              <small class="flip-text">{x.status === 'cancelled' ? $t('vip.cancelled') : $t('vip.taught')}{x.reason ? ' · ' : ''}{#if x.reason}<bdi>{x.reason}</bdi>{/if}{x.rescheduledTo ? ' · ' + $t('vip.movedTo', { d: d(x.rescheduledTo) }) : ''}</small></span>
             <span class="dur num" class:strike={x.status === 'cancelled'} dir="ltr">{fmtDuration(x.durationMinutes)}</span>
           </button>
         {:else}<p class="empty">{$t('vip.noSessions')}</p>{/each}
@@ -94,7 +94,7 @@
         {#each payments as p (p.id)}
           <button class="row" onclick={() => openSheet({ kind: 'privPayment', id: p.id })}>
             <span class="st pay"><Icon name="payment" size={16} /></span>
-            <span class="body"><strong>{d(p.date)}</strong>{#if p.note}<small><bdi>{p.note}</bdi></small>{/if}</span>
+            <span class="body"><strong class="flip-text">{d(p.date)}</strong>{#if p.note}<small class="flip-text"><bdi>{p.note}</bdi></small>{/if}</span>
             <span class="dur num">{$fmt.money(p.amount)}</span>
           </button>
         {:else}<p class="empty">{$t('vip.noPayments')}</p>{/each}

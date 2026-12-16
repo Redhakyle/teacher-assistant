@@ -9,14 +9,20 @@ import type { GradedItem, GradeEntry, CalendarItem } from '../db/types';
 export type GradeType = GradedItem['type'];
 export const GRADE_TYPES: GradeType[] = ['test', 'exam', 'project'];
 
-/** Parse a typed mark: accepts "12", "12.5", "12,5". '' -> undefined (not recorded). Invalid -> NaN. */
-export function parseMark(input: string): number | undefined {
+/**
+ * Parse a typed mark: accepts "12", "12.5", "12,5". '' -> undefined (not recorded). Invalid -> NaN.
+ * `max` is the item's highest mark (20 unless the item says otherwise).
+ */
+export function parseMark(input: string, max = 20): number | undefined {
   const s = input.trim().replace(',', '.').replace(/\.$/, ''); // "14." means 14
   if (s === '') return undefined;
-  if (!/^\d{1,2}(\.\d{1,2})?$/.test(s)) return NaN;
+  if (!/^\d{1,3}(\.\d{1,2})?$/.test(s)) return NaN;
   const n = Number(s);
-  return n >= 0 && n <= 20 ? n : NaN;
+  return n >= 0 && n <= max ? n : NaN;
 }
+
+/** Highest mark of an item (items made before results import have none: 20). */
+export const itemMax = (item: Pick<GradedItem, 'max'> | undefined) => (item?.max && item.max > 0 ? item.max : 20);
 
 export interface MarkStats { recorded: number; absent: number; avg: number | null; max: number | null; min: number | null }
 export function markStats(entries: Pick<GradeEntry, 'mark' | 'absent'>[]): MarkStats {

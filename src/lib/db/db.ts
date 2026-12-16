@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import type {
   SchoolYear, Semester, SchoolClass, Group, Student, AssessmentEvent, AttendanceRecord,
-  GradedItem, GradeEntry, TimetableSlot, SeatingLayout, CalendarItem,
+  GradedItem, GradeEntry, CaBase, TimetableSlot, SeatingLayout, CalendarItem,
   PrivateStudent, PrivateSession, PrivatePayment, OutboxEntry
 } from './types';
 import type { AppSettings } from '../domain/settings';
@@ -20,6 +20,7 @@ export class TeacherDB extends Dexie {
   attendanceRecords!: Table<AttendanceRecord, string>;
   gradedItems!: Table<GradedItem, string>;
   gradeEntries!: Table<GradeEntry, string>;
+  caBases!: Table<CaBase, string>;
   timetableSlots!: Table<TimetableSlot, string>;
   seatingLayouts!: Table<SeatingLayout, string>;
   calendarItems!: Table<CalendarItem, string>;
@@ -50,13 +51,17 @@ export class TeacherDB extends Dexie {
       settings: 'id',
       outbox: '++seq, table, id'
     });
+    // v2 (Results import): Continuous Assessment bases. Additive only: v1 stores are untouched.
+    this.version(2).stores({
+      caBases: 'id, [classId+semesterId], studentId, updatedAt'
+    });
   }
 }
 
 /** Tables that belong to the High School section. Exports/search/backups use these lists, never "all tables". */
 export const HIGH_SCHOOL_TABLES = [
   'schoolYears', 'semesters', 'classes', 'groups', 'students', 'assessmentEvents', 'attendanceRecords',
-  'gradedItems', 'gradeEntries', 'timetableSlots', 'seatingLayouts', 'calendarItems'
+  'gradedItems', 'gradeEntries', 'timetableSlots', 'seatingLayouts', 'calendarItems', 'caBases'
 ] as const;
 /** Tables that belong to the Private / VIP section. */
 export const PRIVATE_TABLES = ['privateStudents', 'privateSessions', 'privatePayments'] as const;

@@ -19,6 +19,8 @@
   import Grades from './routes/Grades.svelte';
   import GradeItem from './routes/GradeItem.svelte';
   import Marks from './routes/Marks.svelte';
+  import Results from './routes/Results.svelte';
+  import ResultsImport from './routes/ResultsImport.svelte';
   import Timetable from './routes/Timetable.svelte';
   import ClassView from './routes/ClassView.svelte';
   import StudentView from './routes/StudentView.svelte';
@@ -71,6 +73,8 @@
         {:else if $route.path === 'grades'}<AssessPick />
         {:else if $route.path === 'grade' && $route.parts[1]}<GradeItem id={$route.parts[1]} />
         {:else if $route.path === 'marks' && $route.parts[1]}<Marks classId={$route.parts[1]} />
+        {:else if $route.path === 'results' && $route.parts[1]}<Results classId={$route.parts[1]} />
+        {:else if $route.path === 'results-paste'}<ResultsImport classId={$route.parts[1]} />
         {:else if $route.path === 'export'}<Export />
         {:else if $route.path === 'backup'}<Backup />
         {:else}<Home />{/if}

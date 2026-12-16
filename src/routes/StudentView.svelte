@@ -110,7 +110,7 @@
     </div>
 
     <div class="section-head"><h2>{$t('student.marks')}</h2></div>
-    <div class="card">
+    <div class="card flip-list">
       {#if $data.marks.length}
         {#each $data.marks as m (m.entry.id)}
           <div class="mrow"><span dir="auto">{m.item.title}</span><span class="num">{m.entry.absent ? $t('att.absent') : m.entry.mark ?? '—'}{m.entry.mark !== undefined && !m.entry.absent ? '/20' : ''}</span></div>
@@ -128,13 +128,13 @@
         <button class="chip-btn" class:on={histFilter === c} onclick={() => (histFilter = c)}>{$t(`cat.${c}` as Key)}</button>
       {/each}
     </div>
-    <div class="card">
+    <div class="card flip-list">
       {#if history.length}
         {#each history as e (e.id)}
           <div class="hrow">
             <span class="hv num" dir="ltr" class:neg={e.value < 0}>{e.value > 0 ? '+' : e.value < 0 ? '−' : ''}{Math.abs(e.value)}</span>
-            <span class="hc">{$t(`cat.${e.category}` as Key)}{#if e.status}<span class="hr"> · {$t(`att.${e.status}` as Key)}</span>{/if}{#if e.reason}<span class="hr"> · <bdi>{e.reason}</bdi></span>{/if}</span>
-            <span class="hd">{e.tapId ? $fmt.date(new Date(e.at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : $fmt.date(e.date + 'T12:00', { day: 'numeric', month: 'short' })}</span>
+            <span class="hc flip-text">{$t(`cat.${e.category}` as Key)}{#if e.status}<span class="hr"> · {$t(`att.${e.status}` as Key)}</span>{/if}{#if e.reason}<span class="hr"> · <bdi>{e.reason}</bdi></span>{/if}</span>
+            <span class="hd flip-text">{e.tapId ? $fmt.date(new Date(e.at), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : $fmt.date(e.date + 'T12:00', { day: 'numeric', month: 'short' })}</span>
             {#if e.tapId}<button class="hx" onclick={() => undoTap(e.tapId!)} aria-label={$t('assess.removeTap')}><Icon name="undo" size={18} /></button>{/if}
           </div>
         {/each}
@@ -176,7 +176,7 @@
   .sub { font-size: .75rem; color: var(--text-2); }
   .mrow, .hrow { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
   .mrow:last-child, .hrow:last-child { border: 0; }
-  .mrow span:first-child { flex: 1; }
+  .mrow span:first-child { flex: 1; text-align: var(--list-start); }
   .filters { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; scrollbar-width: none; }
   .chip-btn.on { background: var(--accent); color: var(--on-accent); }
   .hv { width: 44px; font-weight: 800; color: var(--mint-ink); }

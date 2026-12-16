@@ -125,6 +125,10 @@
       </button>
     {/if}
     <button class="btn ghost tbl" class:catop={tab === 'ca'} onclick={() => go('marks/' + classId)}><Icon name="list" size={20} />{$t('marks.open')}</button>
+    <div class="resbtns">
+      <button class="btn ghost" onclick={() => go('results/' + classId)}><Icon name="dashboard" size={20} />{$t('res.open')}</button>
+      <button class="btn ghost" onclick={() => go('results-paste/' + classId + (tab !== 'all' ? '?cat=' + tab : ''))}><Icon name="export" size={20} />{$t('res.paste')}</button>
+    </div>
 
     {#if tab === 'ca'}
       <div class="item card castats" style="--tile:var(--mint); --ink:var(--mint-ink)">
@@ -142,12 +146,12 @@
       {#if !roster.length}
         <div class="card"><p class="empty">{$t('class.noStudents')}</p></div>
       {:else}
-        <div class="card calist">
+        <div class="card calist flip-list">
           {#each roster as s, i (s.id)}
             <button class="carow" onclick={() => go('student/' + s.id)}>
-              <span class="idx num">{i + 1}</span>
+              <span class="idx num ltr-num">{i + 1}</span>
               <span class="nm"><bdi>{s.name}</bdi></span>
-              <span class="cav num">{caText(caOf.get(s.id))}</span>
+              <span class="cav num ltr-num">{caText(caOf.get(s.id))}</span>
             </button>
           {/each}
         </div>
@@ -156,14 +160,14 @@
     {:else if !list.length}
       <div class="card"><p class="empty">{$t('grades.none')}</p></div>
     {:else}
-      <div class="items">
+      <div class="items flip-list">
         {#each list as r (r.item.id)}
           {@const st = markStats(r.entries)}
           <button class="item card" style="--tile:var(--{tone[r.item.type]}); --ink:var(--{tone[r.item.type]}-ink)" onclick={() => go('grade/' + r.item.id)}>
             <span class="b"><Icon name={icon[r.item.type]} size={20} /></span>
             <span class="body">
               <span class="tt"><bdi>{r.item.title}</bdi></span>
-              <span class="meta">{$t(`grades.${r.item.type}` as Key)} · {$fmt.date(r.item.date + 'T12:00', { day: 'numeric', month: 'short' })} · {$t('grades.recorded', { n: st.recorded + st.absent, total: classSize })}</span>
+              <span class="meta flip-text">{$t(`grades.${r.item.type}` as Key)} · {$fmt.date(r.item.date + 'T12:00', { day: 'numeric', month: 'short' })} · {$t('grades.recorded', { n: st.recorded + st.absent, total: classSize })}</span>
               <span class="stats num">
                 <span><small>{$t('grades.avg')}</small>{f1(st.avg)}</span>
                 <span><small>{$t('grades.high')}</small>{f1(st.max)}</span>
@@ -214,6 +218,8 @@
   .typetabs :global(.seg) { min-width: max-content; }
   .typetabs :global(.seg button) { white-space: nowrap; }
   .tbl.catop { margin-top: 14px; }
+  .resbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: -6px 0 14px; }
+  .resbtns .btn { padding: 0 12px; font-size: .88rem; }
   .castats { margin-bottom: 10px; }
   .calist { padding: 2px 8px; }
   .carow { width: 100%; min-height: 52px; border: 0; background: none; display: flex; align-items: center; gap: 10px; padding: 0 4px; border-bottom: 1px solid var(--line); text-align: start; color: var(--text); }

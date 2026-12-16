@@ -30,21 +30,21 @@
   <div class="form">
     <p class="hint">{$t('group.hint')}</p>
     {#each classGroups as g (g.id)}
-      <div class="grow">
+      <div class="grow flip-list">
         <input class="input" dir="auto" value={g.name} maxlength="20" aria-label={$t('group.name')}
           onchange={(e) => renameGroup(g.id, (e.target as HTMLInputElement).value.trim() || g.name)} />
-        <span class="n num">{classStudents.filter((s) => s.groupId === g.id).length}</span>
+        <span class="n num ltr-num">{classStudents.filter((s) => s.groupId === g.id).length}</span>
         <button class="icon-btn" aria-label={$t('common.delete')} onclick={() => remove(g.id, g.name)}><Icon name="close" size={20} /></button>
       </div>
     {/each}
-    <form class="grow" onsubmit={add}>
+    <form class="grow flip-list" onsubmit={add}>
       <input class="input" dir="auto" bind:value={newName} maxlength="20" placeholder={$t('group.newPh')} aria-label={$t('group.name')} />
       <button class="icon-btn" type="submit" aria-label={$t('group.add')}><Icon name="plus" size={20} /></button>
     </form>
 
     {#if classGroups.length}
       <h3>{$t('group.assign')}</h3>
-      <ul class="assign">
+      <ul class="assign flip-list">
         {#each classStudents as s (s.id)}
           <li>
             <span dir="auto">{s.name}</span>

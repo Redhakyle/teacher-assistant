@@ -32,6 +32,8 @@
     font-size: var(--chip-name-size, .9rem); font-weight: var(--chip-name-weight, 650); line-height: 1.18;
     overflow-wrap: break-word; word-break: normal; hyphens: manual; min-width: 0; color: inherit;
   }
+  /* In a list, keep the name on the avatar's side even when the name's own direction differs (Latin name, Arabic UI, or flipped). */
+  :global(.flip-list) .nm { text-align: var(--list-start); }
   .stack { flex-direction: column; justify-content: center; gap: 2px; text-align: center; }
   .stack .body { align-items: center; flex: none; width: 100%; }
   .stack .nm { line-height: 1.1; max-width: 100%; }

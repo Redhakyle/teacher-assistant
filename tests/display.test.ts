@@ -1,11 +1,23 @@
 import { describe, it, expect } from 'vitest';
 import { get } from 'svelte/store';
-import { parseDisplay, DEFAULT_DISPLAY, display, updateDisplay } from '../src/lib/stores/display';
+import { parseDisplay, DEFAULT_DISPLAY, display, updateDisplay, listDir } from '../src/lib/stores/display';
 
 describe('display prefs (device-only)', () => {
   it('defaults to avatars on', () => {
     expect(DEFAULT_DISPLAY.showAvatars).toBe(true);
-    expect(parseDisplay(null)).toEqual({ showAvatars: true });
+    expect(parseDisplay(null)).toEqual({ showAvatars: true, flipLists: false });
+  });
+  it('flip defaults to off and old stored values (no flipLists) still load', () => {
+    expect(DEFAULT_DISPLAY.flipLists).toBe(false);
+    expect(parseDisplay('{"showAvatars":false}')).toEqual({ showAvatars: false, flipLists: false });
+    expect(parseDisplay('{"flipLists":true}').flipLists).toBe(true);
+    expect(parseDisplay('{"flipLists":"yes"}').flipLists).toBe(false);
+  });
+  it('list direction = language direction, reversed only by the flip switch', () => {
+    expect(listDir('ltr', false)).toBe('ltr');
+    expect(listDir('rtl', false)).toBe('rtl');
+    expect(listDir('ltr', true)).toBe('rtl');
+    expect(listDir('rtl', true)).toBe('ltr');
   });
   it('reads a stored value', () => {
     expect(parseDisplay('{"showAvatars":false}').showAvatars).toBe(false);
@@ -21,5 +33,8 @@ describe('display prefs (device-only)', () => {
     expect(get(display).showAvatars).toBe(false);
     updateDisplay({ showAvatars: true });
     expect(get(display).showAvatars).toBe(true);
+    updateDisplay({ flipLists: true });
+    expect(get(display)).toEqual({ showAvatars: true, flipLists: true });
+    updateDisplay({ flipLists: false });
   });
 });

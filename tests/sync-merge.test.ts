@@ -32,7 +32,8 @@ describe('sync merge rules', () => {
     expect(SYNC_TABLES).toContain('assessmentEvents');
     expect(SYNC_TABLES).toContain('privatePayments');
     expect(SYNC_TABLES).toContain('settings');
-    expect(SYNC_TABLES.length).toBe(16);
+    expect(SYNC_TABLES).toContain('caBases');
+    expect(SYNC_TABLES.length).toBe(17);
   });
   it('firestore.rules allows exactly the tables the app syncs', () => {
     const list = rules.match(/t in \[([^\]]+)\]/)![1].match(/'([^']+)'/g)!.map((x) => x.slice(1, -1));

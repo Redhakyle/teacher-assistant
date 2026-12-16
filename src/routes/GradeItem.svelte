@@ -4,13 +4,14 @@
   import { students, groups, live } from '../lib/stores/data';
   import { back } from '../lib/stores/router';
   import { openSheet } from '../lib/stores/sheets';
-  import { markStats, parseMark, setMark, entryId } from '../lib/domain/grades';
+  import { markStats, parseMark, setMark, entryId, itemMax } from '../lib/domain/grades';
   import type { GradedItem, GradeEntry, Student } from '../lib/db/types';
   import Icon from '../lib/ui/Icon.svelte';
   import StudentChip from '../lib/ui/StudentChip.svelte';
   import { display } from '../lib/stores/display';
   import Segmented from '../lib/ui/Segmented.svelte';
   import VirtualList from '../lib/ui/VirtualList.svelte';
+  import { markNav, navKey } from '../lib/ui/markNav';
 
   let { id }: { id: string } = $props();
 
@@ -23,6 +24,8 @@
   let roster = $derived($item ? $students.filter((s) => s.classId === $item.classId && s.active && (groupFilter === 'all' || s.groupId === groupFilter)) : []);
   let stats = $derived(markStats(roster.map((s) => byStudent.get(s.id) ?? {})));
   let mode = $state<'list' | 'fast'>('list');
+  // Highest mark of this item (20 unless it was imported / edited with another maximum).
+  let max = $derived(itemMax($item));
   const f2 = (x: number | null) => (x === null ? '—' : (Math.round(x * 100) / 100).toString());
   const shown = (e?: GradeEntry) => (e?.absent ? '' : e?.mark !== undefined ? String(e.mark) : '');
 
@@ -32,7 +35,7 @@
   async function commit(s: Student) {
     const raw = drafts[s.id];
     if (raw === undefined) return;
-    const m = parseMark(raw);
+    const m = parseMark(raw, max);
     if (Number.isNaN(m)) { bad[s.id] = true; return; }
     bad[s.id] = false;
     delete drafts[s.id];
@@ -40,14 +43,8 @@
     if (m === prev?.mark && !prev?.absent) return;
     await setMark(id, s.id, m, false);
   }
-  function nextField(e: KeyboardEvent, idx: number) {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    // Stay on an invalid mark so it can be corrected straight away.
-    if (Number.isNaN(parseMark((e.target as HTMLInputElement).value))) return;
-    (document.querySelector(`[data-mark-idx="${idx + 1}"]`) as HTMLInputElement | null)?.focus();
-    (e.target as HTMLInputElement).blur();
-  }
+  // Keyboard moves (arrows, Enter, Escape) come from the shared markNav action; an invalid mark keeps focus.
+  const validMark = (v: string) => !Number.isNaN(parseMark(v, max));
   const toggleAbsent = (s: Student) => setMark(id, s.id, undefined, !byStudent.get(s.id)?.absent);
 
   // ---------- fast entry mode: one student at a time with a keypad ----------
@@ -64,30 +61,36 @@
     loadDraft();
   }
   function loadDraft() { draft = shown(cur ? byStudent.get(cur.id) : undefined); err = false; }
-  /** Keys that could never give a mark from 0 to 20 (e.g. a third digit, or 21) are refused with a red flash. */
+  /** Keys that could never give a mark from 0 to the maximum (e.g. a third digit, or 21 of 20) are refused with a red flash. */
   function key(k: string) {
     err = false;
     if (k === 'del') { draft = draft.slice(0, -1); return; }
     const next = k === '.' ? (draft.includes('.') ? draft : (draft || '0') + '.') : draft === '0' ? k : draft + k;
-    if (/^\d{1,2}(\.\d{0,2})?$/.test(next) && Number(next) <= 20) draft = next;
+    if (/^\d{1,3}(\.\d{0,2})?$/.test(next) && Number(next) <= max) draft = next;
     else { err = true; navigator.vibrate?.(30); }
   }
-  async function saveNext() {
+  async function saveMove(d: 1 | -1) {
     if (!cur) return;
-    const m = parseMark(draft);
+    const m = parseMark(draft, max);
     if (Number.isNaN(m)) { err = true; return; }
     const prev = byStudent.get(cur.id);
-    if (m !== undefined || prev) await setMark(id, cur.id, m, false);
-    move(1);
+    if (prev ? m !== prev.mark || prev.absent : m !== undefined) await setMark(id, cur.id, m, false);
+    move(d);
   }
+  const saveNext = () => saveMove(1);
   async function markAbsent() { if (cur) { await setMark(id, cur.id, undefined, true); move(1); } }
   function move(d: number) { idx = Math.min(roster.length - 1, Math.max(0, idx + d)); loadDraft(); }
   function onKey(e: KeyboardEvent) {
-    if (mode !== 'fast' || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+    if (mode !== 'fast' || (e.target as HTMLElement)?.tagName === 'INPUT' || e.defaultPrevented) return;
+    // Arrow keys on a focused control (group/mode switch) belong to that control.
+    if (e.key.startsWith('Arrow') && (e.target as HTMLElement)?.closest?.('[role="radiogroup"],[role="tablist"]')) return;
+    const nav = navKey(e);
     if (/^\d$/.test(e.key)) key(e.key);
     else if (e.key === '.' || e.key === ',') key('.');
     else if (e.key === 'Backspace') key('del');
-    else if (e.key === 'Enter') saveNext();
+    else if (nav === 'next') saveMove(1); // Down or Enter: save and next (stays on the last student)
+    else if (nav === 'prev') saveMove(-1); // Up or Shift+Enter: save and previous
+    else if (nav === 'revert') loadDraft(); // Escape: back to the saved mark
     else return;
     e.preventDefault();
   }
@@ -128,21 +131,21 @@
     {#if !roster.length}
       <p class="empty">{$t('class.noStudents')}</p>
     {:else if mode === 'list'}
-      <div class="card listcard">
+      <div class="card listcard" use:markNav={{ rows: roster.length, rowHeight: $display.showAvatars ? 68 : 60, valid: validMark }}>
         <VirtualList items={roster} rowHeight={$display.showAvatars ? 68 : 60} key={(s: Student) => s.id} label={$t('class.studentList')}>
           {#snippet row(s: Student, i: number)}
             {@const e = byStudent.get(s.id)}
-            <div class="lrow">
+            <div class="lrow nav-row" data-nav-rowbox={i}>
               <StudentChip name={s.name} photo={s.photo} size={38} />
               {#if e?.absent}
                 <span class="abs">{$t('att.absent')}</span>
               {:else}
-                <span class="mbox" dir="ltr"><input class="mark num" class:bad={bad[s.id]} data-mark-idx={i} inputmode="decimal" enterkeyhint="next" autocomplete="off"
+                <span class="mbox" dir="ltr"><input class="mark num" class:bad={bad[s.id]} data-mark-idx={i} data-nav-row={i} data-saved={shown(e)} inputmode="decimal" enterkeyhint="next" autocomplete="off"
                   placeholder="—" aria-label={$t('grades.markFor', { name: s.name })}
                   value={drafts[s.id] ?? shown(e)}
-                  oninput={(ev) => { drafts[s.id] = ev.currentTarget.value; bad[s.id] = Number.isNaN(parseMark(ev.currentTarget.value)); }}
-                  onchange={() => commit(s)} onblur={() => commit(s)} onkeydown={(ev) => nextField(ev, i)} />
-                <span class="of">/20</span></span>
+                  oninput={(ev) => { drafts[s.id] = ev.currentTarget.value; bad[s.id] = Number.isNaN(parseMark(ev.currentTarget.value, max)); }}
+                  onchange={() => commit(s)} onblur={() => commit(s)} />
+                <span class="of">/{max}</span></span>
               {/if}
               <button class="absbtn" class:on={e?.absent} onclick={() => toggleAbsent(s)} aria-pressed={!!e?.absent} aria-label={$t('grades.absentFor', { name: s.name })}>{$t('att.absentLetter')}</button>
             </div>
@@ -158,8 +161,8 @@
             <span class="pos num">{idx + 1} / {roster.length}{e?.absent ? ' · ' + $t('att.absent') : ''}</span>
           </StudentChip>
         </div>
-        <div class="display num" class:err aria-live="polite" dir="ltr">{draft || '—'}<small>/20</small></div>
-        {#if err}<p class="errtxt">{$t('grades.invalid')}</p>{/if}
+        <div class="display num" class:err aria-live="polite" dir="ltr">{draft || '—'}<small>/{max}</small></div>
+        {#if err}<p class="errtxt">{max === 20 ? $t('grades.invalid') : $t('res.invalid', { max })}</p>{/if}
         <div class="pad" dir="ltr">
           {#each ['7', '8', '9', '4', '5', '6', '1', '2', '3', '.', '0', 'del'] as k (k)}
             <button class="k" onclick={() => key(k)} aria-label={k === 'del' ? $t('grades.delete') : k}>

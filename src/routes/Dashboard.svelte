@@ -119,7 +119,7 @@
       {#if !flagged.length}
         <p class="empty ok"><Icon name="check" size={20} />{hasData ? $t('dash.noneStruggling') : $t('dash.noDataYet')}</p>
       {:else}
-        <ul class="flags">
+        <ul class="flags flip-list">
           {#each flagged as f (f.student.id)}
             {@const st = roster.find((s) => s.id === f.student.id)}
             <li>
@@ -128,7 +128,7 @@
                   {#snippet after()}{#if sel === 'all' && st}<small class="fcl"><bdi>{className.get(st.classId)}</bdi></small>{/if}{/snippet}
                   <span class="reasons">
                     {#each f.reasons as r (r.kind)}
-                      <span class="rc" style="--tile:var(--{rTone[r.kind]}); --ink:var(--{rTone[r.kind]}-ink)"><Icon name={rIcon[r.kind]} size={14} />{reasonText(r)}</span>
+                      <span class="rc flip-text" style="--tile:var(--{rTone[r.kind]}); --ink:var(--{rTone[r.kind]}-ink)"><Icon name={rIcon[r.kind]} size={14} />{reasonText(r)}</span>
                     {/each}
                   </span>
                 </StudentChip>
@@ -226,11 +226,11 @@
         {#if !$raw.items.length}
           <p class="empty">{$t('grades.none')}</p>
         {:else}
-          <ul class="glist">
+          <ul class="glist flip-list">
             {#each $raw.items as g (g.item.id)}
               {@const st = markStats(g.entries)}
               <li><button class="grow" onclick={() => go('grade/' + g.item.id)}>
-                <span class="gt"><bdi>{g.item.title}</bdi><small>{$t(`grades.${g.item.type}` as Key)}{sel === 'all' ? ' · ' : ''}{#if sel === 'all'}<bdi>{className.get(g.item.classId)}</bdi>{/if} · {$fmt.date(g.item.date + 'T12:00', { day: 'numeric', month: 'short' })}</small></span>
+                <span class="gt"><bdi>{g.item.title}</bdi><small class="flip-text">{$t(`grades.${g.item.type}` as Key)}{sel === 'all' ? ' · ' : ''}{#if sel === 'all'}<bdi>{className.get(g.item.classId)}</bdi>{/if} · {$fmt.date(g.item.date + 'T12:00', { day: 'numeric', month: 'short' })}</small></span>
                 <span class="gs num"><small>{$t('grades.avg')}</small>{f2(st.avg)}</span>
                 <span class="gs num"><small>{$t('grades.high')}</small>{f2(st.max)}</span>
                 <span class="gs num"><small>{$t('grades.low')}</small>{f2(st.min)}</span>
@@ -246,12 +246,12 @@
       <Icon name="list" size={18} />{showTable ? $t('dash.hideTable') : $t('dash.showTable')}
     </button>
     {#if showTable}
-      <div class="card tablecard">
+      <div class="card tablecard flip-list">
         <table>
           <thead><tr><th>{$t('dash.student')}</th><th>{$t('dash.ca')}</th><th>{$t('dash.att')}</th><th>{$t('dash.minus30')}</th></tr></thead>
           <tbody>
             {#each tableRows as r (r.id)}
-              <tr><td><bdi>{r.name}</bdi></td><td class="num">{one(r.ca)}</td><td class="num">{r.attRate === null ? '—' : Math.round(r.attRate) + '%'}</td><td class="num">{r.recentNetMinus}</td></tr>
+              <tr><td><bdi>{r.name}</bdi></td><td class="num ltr-num">{one(r.ca)}</td><td class="num ltr-num">{r.attRate === null ? '—' : Math.round(r.attRate) + '%'}</td><td class="num ltr-num">{r.recentNetMinus}</td></tr>
             {/each}
           </tbody>
         </table>

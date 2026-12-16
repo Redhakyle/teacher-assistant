@@ -4,7 +4,7 @@
   import { classes, groups, students, currentSemester, live } from '../lib/stores/data';
   import { go, back } from '../lib/stores/router';
   import { toast } from '../lib/stores/toast';
-  import { markStats, parseMark, setMark, createItem, GRADE_TYPES, type GradeType } from '../lib/domain/grades';
+  import { markStats, parseMark, setMark, createItem, itemMax, GRADE_TYPES, type GradeType } from '../lib/domain/grades';
   import { todayISO } from '../lib/domain/assessment';
   import { continuousAssessment } from '../lib/domain/continuousAssessment';
   import { semName } from '../lib/domain/labels';
@@ -15,6 +15,7 @@
   import Sheet from '../lib/ui/Sheet.svelte';
   import SemesterChip from '../lib/ui/SemesterChip.svelte';
   import Segmented from '../lib/ui/Segmented.svelte';
+  import { markNav } from '../lib/ui/markNav';
 
   /**
    * Marks table: one row per student, one column per test / exam / project of this class and semester.
@@ -64,22 +65,21 @@
     const k = `${item.id}|${s.id}`;
     const raw = drafts[k];
     if (raw === undefined) return;
-    const m = parseMark(raw);
-    if (Number.isNaN(m)) { bad[k] = true; toast($t('grades.invalid'), { key: 'marks' }); return; }
+    const m = parseMark(raw, itemMax(item));
+    if (Number.isNaN(m)) { bad[k] = true; toast(itemMax(item) === 20 ? $t('grades.invalid') : $t('res.invalid', { max: itemMax(item) }), { key: 'marks' }); return; }
     bad[k] = false;
     delete drafts[k];
     const prev = entry(item.id, s.id);
     if (prev ? m === prev.mark && !prev.absent : m === undefined) return;
     await setMark(item.id, s.id, m, false);
   }
-  /** Enter moves down the column, like a spreadsheet. */
-  function nextField(e: KeyboardEvent, col: number, row: number) {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    if (Number.isNaN(parseMark((e.target as HTMLInputElement).value))) return;
-    const next = document.querySelector<HTMLInputElement>(`[data-cell="${col}-${row + 1}"]`);
-    if (next) next.focus(); else (e.target as HTMLInputElement).blur();
-  }
+  // Spreadsheet keys (Enter/arrows down the column, Left/Right across, Escape) come from the shared
+  // markNav action on the table container; an invalid mark keeps focus so it can be fixed.
+  // Each column has its own maximum (20 unless imported/edited otherwise): read it from the focused box.
+  const validMark = (v: string) => {
+    const col = (document.activeElement as HTMLElement | null)?.dataset?.navCol;
+    return !Number.isNaN(parseMark(v, itemMax(cols[Number(col)])));
+  };
 
   // New column = a new test / exam / project with a default title and today's date (rename it from its page).
   let adding = false;
@@ -152,7 +152,7 @@
     {:else}
       {#if !cols.length}<div class="card"><p class="empty">{$t('marks.empty')}</p></div>{/if}
       <div class="card tablecard">
-        <div class="scroll">
+        <div class="scroll flip-list" use:markNav={{ rows: roster.length, valid: validMark }}>
           <table>
             <thead>
               <tr>
@@ -169,28 +169,28 @@
             </thead>
             <tbody>
               {#each roster as s, r (s.id)}
-                <tr>
-                  <th class="namecol" scope="row"><button class="nm" onclick={() => go('student/' + s.id)}><span class="idx num">{r + 1}</span><bdi>{s.name}</bdi></button></th>
+                <tr class="nav-row" data-nav-rowbox={r}>
+                  <th class="namecol" scope="row"><button class="nm" onclick={() => go('student/' + s.id)}><span class="idx num ltr-num">{r + 1}</span><bdi>{s.name}</bdi></button></th>
                   {#each cols as c, ci (c.id)}
                     {@const e = entry(c.id, s.id)}
                     {@const k = `${c.id}|${s.id}`}
                     <td>
-                      <input class="cell num" class:bad={bad[k]} dir="ltr" data-cell="{ci}-{r}" inputmode="decimal" enterkeyhint="next" autocomplete="off"
+                      <input class="cell num" class:bad={bad[k]} dir="ltr" data-cell="{ci}-{r}" data-nav-row={r} data-nav-col={ci} data-saved={shown(e)} inputmode="decimal" enterkeyhint="next" autocomplete="off"
                         placeholder={e?.absent ? $t('marks.abs') : '—'} aria-label={$t('marks.cellFor', { name: s.name, item: c.title })}
                         value={drafts[k] ?? shown(e)}
-                        oninput={(ev) => { drafts[k] = ev.currentTarget.value; bad[k] = Number.isNaN(parseMark(ev.currentTarget.value)); }}
-                        onchange={() => commit(c, s)} onblur={() => commit(c, s)} onkeydown={(ev) => nextField(ev, ci, r)} />
+                        oninput={(ev) => { drafts[k] = ev.currentTarget.value; bad[k] = Number.isNaN(parseMark(ev.currentTarget.value, itemMax(c))); }}
+                        onchange={() => commit(c, s)} onblur={() => commit(c, s)} />
                     </td>
                   {/each}
-                  <td class="ca num">{caText(caOf.get(s.id))}</td>
+                  <td class="ca num ltr-num">{caText(caOf.get(s.id))}</td>
                 </tr>
               {/each}
             </tbody>
             <tfoot>
               <tr>
                 <th class="namecol" scope="row">{$t('grades.avg')}</th>
-                {#each cols as c (c.id)}<td class="avg num">{f2(stats.get(c.id)?.avg ?? null)}</td>{/each}
-                <td class="avg num">{caText(caAvg)}</td>
+                {#each cols as c (c.id)}<td class="avg num ltr-num">{f2(stats.get(c.id)?.avg ?? null)}</td>{/each}
+                <td class="avg num ltr-num">{caText(caAvg)}</td>
               </tr>
             </tfoot>
           </table>

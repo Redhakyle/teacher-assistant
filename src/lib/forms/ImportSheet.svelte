@@ -48,8 +48,8 @@
           </select>
         </label>
       {/if}
-      <ul class="preview">
-        {#each parsed.names as n, i (i)}<li><span class="i num">{i + 1}</span><span dir="auto">{n}</span></li>{/each}
+      <ul class="preview flip-list">
+        {#each parsed.names as n, i (i)}<li><span class="i num ltr-num">{i + 1}</span><span dir="auto">{n}</span></li>{/each}
       </ul>
       {#if parsed.duplicates.length}
         <details><summary>{$t('import.dupes', { n: parsed.duplicates.length })}</summary>

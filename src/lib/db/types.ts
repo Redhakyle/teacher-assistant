@@ -38,8 +38,27 @@ export interface AttendanceRecord extends BaseRecord {
 }
 export interface GradedItem extends BaseRecord {
   classId: string; semesterId: string; type: 'test' | 'exam' | 'project'; title: string; date: string;
+  /** Highest possible mark. Missing = 20 (every item made before results import). */
+  max?: number;
+  /** How it was made: typed in the app, or pasted from an old list. Missing = 'manual'. */
+  source?: 'manual' | 'import';
 }
 export interface GradeEntry extends BaseRecord { itemId: string; studentId: string; mark?: number; absent?: boolean }
+/**
+ * Continuous Assessment BASE for one student and one semester: a total pasted from an old list or typed
+ * in the Results table. Minuses recorded after `setAt` are taken away from it (never below 0). Without a
+ * base, CA stays the "start at full marks" formula. Id: `cabase_<semesterId>_<studentId>` (one per student).
+ */
+export interface CaBase extends BaseRecord {
+  classId: string; semesterId: string; studentId: string;
+  /** The total, out of `max`. */
+  value: number; max: number;
+  /** Date of the result (may be in the past). */
+  date: string;
+  source: 'import' | 'manual';
+  /** When it was set (ms). Only minuses recorded after this reduce it. */
+  setAt: number;
+}
 export interface TimetableSlot extends BaseRecord {
   classId: string; groupId?: string; day: number; start: string; end: string; room?: string;
 }

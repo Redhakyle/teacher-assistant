@@ -8,9 +8,10 @@ Compact working notes for feature phases. Read this first; open source files onl
 - Exports: own XLSX writer (`zip.ts`), `pdf-lib` + `@pdf-lib/fontkit` + Cairo TTF for Arabic PDFs, `bidi-js`.
 - Hash router, `base: './'` (works on GitHub Pages, custom domain, APK wrapper).
 - `npm run dev` (5173) · `npm run build` → `dist/` · `npm run preview` (4173) · `npm run check` (svelte-check = type check; there is NO eslint) · `npm test` (vitest, `tests/**`) · `npm run test:emulator` (Firestore rules + sync vs emulator, needs Java) · `npm run deploy:rules` (Firestore rules).
+- Build CSS target: `build.cssTarget` in `vite.config.ts` = Chrome/Edge 89, Firefox 89, Safari 15, so logical properties stay native (the old default lowered them to left/right by `:lang(ar)`, ignoring `direction`). JS target stays es2020.
 - Deploy: push to `main` → `.github/workflows/deploy.yml` runs `npm ci`, `npm test`, `npm run build` (Firebase keys from repo secrets), copies `index.html` to `404.html`, publishes to GitHub Pages (redhakyle.github.io/teacher-assistant).
 - Preview servers for the in-app browser: `.claude/launch.json` (`dev`, `preview`).
-- Baseline (2026-12-15, tag `pre-updates` on 3713933): check 0 errors / 0 warnings; tests 85 passed, 1 skipped (13 files + 1 skipped); build OK. After Phase 1: tests 89 passed, 1 skipped (14 files + 1 skipped).
+- Baseline (2026-12-15, tag `pre-updates` on 3713933): check 0 errors / 0 warnings; tests 85 passed, 1 skipped (13 files + 1 skipped); build OK. After Phase 3: tests 96 passed, 1 skipped (15 files + 1 skipped). After Phase 4: tests 138 passed, 1 skipped (17 files + 1 skipped).
 
 ## File map
 - `index.html` — reads `ta.prefs` before first paint to set `lang`/`dir`/`data-theme`.
@@ -19,29 +20,30 @@ Compact working notes for feature phases. Read this first; open source files onl
 - `src/sw.ts` — service worker (precache, reminder background check).
 - `src/styles/tokens.css` — design tokens (light/dark, `.section-private` gold). `base.css` — reusable classes.
 - `src/lib/db/` — `types.ts` (all entity types), `db.ts` (Dexie schema v1, table lists), `repo.ts` (ALL writes: save/saveMany/patch/softDelete/restore + outbox), `ulid.ts`.
-- `src/lib/domain/` — pure logic + write helpers: `scoring.ts` (CA "start at full" formula), `continuousAssessment.ts` (CA average-of-nets used by Marks/Grades CA), `assessment.ts` (taps, attendance), `grades.ts` (tests/exams/projects, `parseMark`), `semesters.ts`, `school.ts` (classes/groups/students), `seating.ts`, `private.ts`, `calendar.ts`, `reminders.ts`, `dashboard.ts`, `names.ts` (`parseNames`, `initials`), `settings.ts` (`AppSettings`, defaults), `categories.ts` (tone/icon per category), `labels.ts`, `demo.ts`, `timetable.ts`.
-- `src/lib/stores/` — `settings.ts` (settings store + `ta.prefs` mirror + `applyDocumentPrefs`), `data.ts` (`live()` Dexie→Svelte store; classes/groups/students/semesters/currentSemester), `sync.ts` (auth + engine wiring), `router.ts` (`route`, `go`, `back`), `sheets.ts` (which bottom sheet is open), `toast.ts`, `confirm.ts`, `private.ts` (PIN lock), `display.ts` (device-only display prefs `ta.display.v1`), `reminders.ts`, `online.ts`.
+- `src/lib/domain/` — pure logic + write helpers: `scoring.ts` (CA "start at full" formula), `continuousAssessment.ts` (CA average-of-nets used by Marks/Grades CA), `assessment.ts` (taps, attendance), `grades.ts` (tests/exams/projects, `parseMark`), `results.ts` (CA base formula `caResult`, `saveImport` + undo, `setCaBase`/`clearCaBase`, `colStats`), `resultsImport.ts` (paste parser `parsePaste`, name matcher `matchName`/`matchRows`, preview `review`; pure), `semesters.ts`, `school.ts` (classes/groups/students), `seating.ts`, `private.ts`, `calendar.ts`, `reminders.ts`, `dashboard.ts`, `names.ts` (`parseNames`, `initials`), `settings.ts` (`AppSettings`, defaults), `categories.ts` (tone/icon per category), `labels.ts`, `demo.ts`, `timetable.ts`.
+- `src/lib/stores/` — `settings.ts` (settings store + `ta.prefs` mirror + `applyDocumentPrefs`), `data.ts` (`live()` Dexie→Svelte store; classes/groups/students/semesters/currentSemester), `sync.ts` (auth + engine wiring), `router.ts` (`route`, `go`, `back`), `sheets.ts` (which bottom sheet is open), `toast.ts`, `confirm.ts`, `private.ts` (PIN lock), `display.ts` (device-only display prefs `ta.display.v1`, sets `<html data-flip>`, `listDir`/`currentListDir`), `reminders.ts`, `online.ts`.
 - `src/lib/sync/` — `engine.ts` (push outbox / pull listeners), `merge.ts` (pure LWW rules, `SYNC_TABLES`), `firebase.ts` (SDK boot).
 - `src/lib/backup/backup.ts` — JSON backup create/parse/restore (merge|replace).
 - `src/lib/export/` — `report.ts` (neutral Report model, `download`), `xlsx.ts`, `pdf.ts`, `zip.ts`, `bidi.ts`, `run.ts`, `highSchool.ts` (class report), `marks.ts` (Marks table XLSX/CSV), `private.ts`, `fonts/`.
 - `src/lib/i18n/` — `en.ts`, `ar.ts` (737 lines each, same keys), `index.ts` (`t`, `fmt`, `translate`).
-- `src/lib/ui/` — `Avatar`, `StudentChip` (avatar + full name), `VirtualList`, `Sheet`, `Segmented`, `Icon`, `Nav`, `QuickActions`, `SemesterChip`, `SyncChip`, `AccountCard`, `PinPad`, `Toasts`, `Confirm`, `BackupNudge`, `ReminderBanner`, `UpdatePrompt`, `longpress.ts`.
+- `src/lib/ui/` — `Avatar`, `StudentChip` (avatar + full name), `VirtualList`, `Sheet`, `Segmented`, `Icon`, `Nav`, `QuickActions`, `SemesterChip`, `SyncChip`, `AccountCard`, `PinPad`, `Toasts`, `Confirm`, `BackupNudge`, `ReminderBanner`, `UpdatePrompt`, `longpress.ts`, `markNav.ts` (keyboard nav action for mark entry).
 - `src/lib/forms/` — bottom-sheet forms; `Sheets.svelte` switches on `$sheet.kind`.
-- `src/routes/` — one file per screen (see sections below). `More.svelte` = menu to Settings/Scoring/Export/Backup/Timetable/Seating.
+- `src/routes/` — one file per screen (see sections below). `Results.svelte` (route `results/<classId>`) = class overview; `ResultsImport.svelte` (route `results-paste/<classId>?cat=test|exam|project|ca`) = paste results. Both linked from Grades (Tests & exams). `More.svelte` = menu to Settings/Scoring/Export/Backup/Timetable/Seating.
 - `tests/` unit tests (fake-indexeddb); `tests-emulator/` rules + sync tests.
 - `firestore.rules` — per-user rules with a WHITELIST of table names and field limits.
 - `README.md`, `SETUP.md` (Firebase setup), `APK.md`.
 
 ## Data model and storage
 All records: `BaseRecord { id, createdAt, updatedAt, deleted?: 0|1 }` (soft delete). Types in `src/lib/db/types.ts`.
-IndexedDB `teacher-assistant`, Dexie **schema version 1** (indexes in `db.ts`). Firestore path: `users/{uid}/{table}/{id}`, same fields + `_serverAt`.
+IndexedDB `teacher-assistant`, Dexie **schema version 2** (v1 = original stores, v2 adds `caBases`; indexes in `db.ts`). Firestore path: `users/{uid}/{table}/{id}`, same fields + `_serverAt`.
 - `schoolYears` {label} — id `year_<label>` (deterministic).
 - `semesters` {yearId, index 1|2|3, name, start?, end?, isCurrent} — id `sem_<label>_<index>`. The "period" for CA = semester.
 - `classes` {name, level 1|2|3, stream, weeklyHours}. `groups` {classId, name}.
 - `students` {classId, groupId?, name, notes, photo? (data URL, ≤400 KB in rules), active}.
 - `assessmentEvents` {studentId, classId, semesterId, category, value (+1/-1), kind 'tap'|'attendance', date, reason?} — append-only taps; the plus/minus store.
 - `attendanceRecords` {studentId, classId, semesterId, date, status present|absent|late|justified} — id `att_<studentId>_<date>`.
-- `gradedItems` {classId, semesterId, type test|exam|project, title, date}. `gradeEntries` {itemId, studentId, mark?, absent?} — id `grade_<itemId>_<studentId>`. Marks are 0–20 (hard-coded).
+- `gradedItems` {classId, semesterId, type test|exam|project, title, date}. `gradeEntries` {itemId, studentId, mark?, absent?} — id `grade_<itemId>_<studentId>`. Optional `gradedItems.max` (missing = 20, read via `itemMax()`) and `source` 'manual'|'import'; marks are stored raw out of `max`. GradeItem, Marks and Results validate against `itemMax`.
+- `caBases` {classId, semesterId, studentId, value, max, date, source 'import'|'manual', setAt} — id `cabase_<semesterId>_<studentId>`; the CA BASE (pasted/typed total). Soft-delete = back to automatic.
 - `timetableSlots` {classId, groupId?, day, start, end, room?}. `seatingLayouts` {classId, groupId?, name, rows, cols, seats[{index, studentId}]}. `calendarItems` {type, title, date, time?, classId?, notifyBefore[], sourceItemId?}.
 - Private (never mixed with High School): `privateStudents` {name, kind, hourlyRate, package?, notes, active, schedule?[{day,time,end?}]}, `privateSessions`, `privatePayments`.
 - `settings` — one row id `app` (`AppSettings`: language, theme, teacherName, weights, maxPenalties, attendanceValues, rounding, thresholds, currency, weekDays, pinHash?, notifications, lastBackupAt?). Synced except `notifications` (device-only).
@@ -60,19 +62,30 @@ IndexedDB `teacher-assistant`, Dexie **schema version 1** (indexes in `db.ts`). 
 - No avatar, name only (wraps, no ellipsis): Marks table `.nm`, Grades CA tab `.carow .nm`, Dashboard table, `ImportSheet` preview, exports.
 
 ## Mark entry screens
-- `routes/GradeItem.svelte` list mode — `<input class="mark num" inputmode="decimal" enterkeyhint="next" data-mark-idx={i}>`, commits on change/blur, Enter → next `data-mark-idx` (only rendered rows exist: VirtualList). Absent toggle button per row.
-- `routes/GradeItem.svelte` fast mode — on-screen keypad + global `keydown` (digits, `.`/`,`, Backspace, Enter = save & next); one student at a time; keypad caps at 20.
-- `routes/Marks.svelte` — `<table>`, `<input class="cell num" inputmode="decimal" data-cell="{col}-{row}">`, commit on change/blur, Enter → same column next row. No arrow-key navigation yet.
+- Keyboard: shared Svelte action `lib/ui/markNav.ts` (`use:markNav={{ rows, rowHeight?, valid }}` on the inputs' container). Inputs carry `data-nav-row`, `data-nav-col` (grid only), `data-saved` (value for Escape); the row element gets class `nav-row` + `data-nav-rowbox`. Down/Enter next, Up/Shift+Enter previous (skips rows without a field, e.g. absent), Left/Right by visual direction (`getComputedStyle(container).direction`, so RTL + flip work) only at the caret edge or when all text is selected, Escape reverts, no wrap; invalid value blocks moving. Saving stays in each screen's blur/change handler. Select-all on focus except touch taps. Row highlight = `.nav-row:focus-within` in base.css, pointer:fine only. On touch-only devices Enter on the last field still blurs (closes the keyboard) as before. Pure helpers `navKey`/`colStep`/`atEdge` tested in `tests/markNav.test.ts`.
+- `routes/GradeItem.svelte` list mode — `<input class="mark num" inputmode="decimal" enterkeyhint="next" data-mark-idx={i}>`, commits on change/blur, markNav on `.listcard` with `rowHeight` (VirtualList: off-screen rows are scrolled into existence). Absent toggle button per row.
+- `routes/GradeItem.svelte` fast mode — on-screen keypad + global `keydown` (digits, `.`/`,`, Backspace, Enter/Down = save & next, Up/Shift+Enter = save & previous, Escape = back to saved, via `navKey`); one student at a time; keypad caps at 20.
+- `routes/Marks.svelte` — `<table>`, `<input class="cell num" inputmode="decimal" data-cell="{col}-{row}">`, commit on change/blur, markNav on `.scroll` (grid).
 - Parsing: `parseMark()` in `domain/grades.ts` (accepts `,` or `.`, max 2 decimals, 0–20; '' = no mark). Not text inputs of type number (avoid locale issues).
 - Settings numbers (`routes/Scoring.svelte`): `type="number"` inputs for weights/max penalties/step/attendance values.
 
 ## List and table layouts
 - VirtualList (absolute-positioned rows, `transform: translateY`, fixed `rowHeight`, `inset-inline: 0`): ClassView (68), Assess (80), GradeItem list (68). Row content inside is flex.
 - Flex rows: Home `.rrow`/`.trow`/`.crow`, Dashboard `.frow`/`.grow`, Grades `.item` and CA `.carow` (idx | name flex:1 | value), Private `.list` rows, PrivateStudent `.row`, StudentView `.mrow`/`.hrow`, SeatSheet `.row`.
-- Tables: Marks (`<table>`, sticky `.namecol` with `inset-inline-start: 0`, horizontal scroll), Dashboard table view (`<table>`).
+- Tables: Results overview + paste preview (`<table>`, markNav grid / column), Marks (`<table>`, sticky `.namecol` with `inset-inline-start: 0`, horizontal scroll), Dashboard table view (`<table>`).
 - Grid: Seating `.pair` (2 seats), GradeItem keypad, hero stats.
 - Seating already has its own flip ("Teacher's view", `ta.seating.flip`) using `row-reverse`/`column-reverse`; independent of any future global flip.
 - Direction: layouts use logical properties (`inset-inline`, `margin-inline`, `text-align: start`), so RTL mirrors automatically.
+- **Flip list layout** (device-only `display.flipLists`, default off): `stores/display.ts` sets `<html data-flip="true|false">`; never touches `lang`/`dir`. Shared helpers in `styles/base.css`:
+  - CSS vars `--doc-dir` (language direction), `--list-dir` (= `--doc-dir`, reversed when flipped), `--list-start` / `--list-end` (physical `left|right` of a row's start/end).
+  - `.flip-list` on a list/table CONTAINER sets `direction: var(--list-dir)` → flex rows, logical margins/padding/borders, `text-align: start`, sticky `inset-inline-start`, table column order and horizontal scroll origin all mirror. Never put it on the page, header, nav, sheets' forms or the seating chart.
+  - `.flip-text` inside it: text keeping the language's reading order (labels, sentences, dates), aligned to `--list-start`.
+  - `.ltr-num`: pure numbers (`direction: ltr; unicode-bidi: isolate`) so "12.5", "-3" never reorder. Do not put it on number+word text ("30 students": use `.flip-text`).
+  - Physical alignment inside a list: use `text-align: var(--list-start|--list-end)`, not `:global([dir='rtl'])` selectors (they follow the language, not the flip).
+  - Applied to: VirtualList root (ClassView, Assess incl. attendance, GradeItem list), Marks `.scroll` table, Grades `.items` + CA `.calist`, Dashboard `.flags`, `.glist`, table `.tablecard`, Home `.results` + classes `.clist`, Private `.list`, PrivateStudent `.list`, StudentView marks + history cards, GroupsSheet `.grow` rows + `.assign`, ImportSheet `.preview`. StudentChip aligns `.nm` to `--list-start` inside any `.flip-list`.
+  - Not flipped (by design): header/nav/tabs, seating chart + SeatSheet, GradeItem fast mode/keypad, hero stats, charts, Home timetable `.trow`.
+  - Results overview `.results-grid` and paste preview `.scroll` use `.flip-list`; overview scrolls both ways inside the card (sticky header + sticky name column).
+  - Visual direction for keyboard: markNav reads the container's computed direction; `currentListDir()` from `stores/display.ts` returns 'ltr'|'rtl' (pure rule `listDir(docDir, flip)`); or `getComputedStyle(listEl).direction`. In 'rtl' the Right arrow points toward the row START (name side), Left toward the END.
 
 ## i18n and RTL
 - Language in `settings.language` ('en'|'ar'), changed in Settings via `updateSettings({ language })`, synced. Mirror in `ta.prefs`.
@@ -83,7 +96,7 @@ IndexedDB `teacher-assistant`, Dexie **schema version 1** (indexes in `db.ts`). 
 ## Settings
 - `AppSettings` in `domain/settings.ts`, defaults `DEFAULT_SETTINGS`; store `settings` + `updateSettings(partial)` (writes Dexie `settings/app`, outbox → synced). Missing fields filled from defaults on load (safe to add optional fields).
 - Screens: `routes/Settings.svelte` — stacked `<section class="card group">` blocks with `<h2>` + `Segmented`/`.toggle`/`.field` controls (Account, Language, Theme, Display, Teacher name, Semesters, Notifications, Private PIN, demo data, version). `routes/Scoring.svelte` — CA weights, max penalties, step, attendance values, rounding.
-- Device-only display prefs: `stores/display.ts` — `display` store + `updateDisplay(patch)`, localStorage `ta.display.v1` `{ showAvatars: true }`, NOT synced; `parseDisplay` fills missing/invalid fields from `DEFAULT_DISPLAY` (add Phase 2 fields there). Toggle UI: Settings → "Display" section (`#display`).
+- Device-only display prefs: `stores/display.ts` — `display` store + `updateDisplay(patch)`, localStorage `ta.display.v1` `{ showAvatars: true, flipLists: false }`, NOT synced; `parseDisplay` fills missing/invalid fields from `DEFAULT_DISPLAY`. Switches: Settings → "Display" section (`#display`): "Show student avatars", "Flip list layout".
 
 ## Continuous Assessment today
 Two different formulas coexist:
@@ -92,12 +105,12 @@ Two different formulas coexist:
 - Categories: attendance, copybook, assignments, participation, behavior (`CATEGORIES` in types.ts).
 - Minuses/pluses: `assessmentEvents` (value ±1). Attendance: `attendanceRecords` converted at read time with `settings.attendanceValues` (absent −1, late −0.5, justified 0).
 - Scope: per class + per semester (`[classId+semesterId]` index), current semester from `currentSemester` store.
-- No stored CA base/override exists yet.
+- CA base (Phase 4, `domain/results.ts` `caResult`): no base → caMark total (start at full); base → `max(0, base·(caMax/base.max) − minus points)`, counting only minuses created after `setAt` (taps by `createdAt`, attendance records by `updatedAt`, one minus = weight/maxPenalties, attendance via attendanceValues; pluses never raise a base). Used ONLY by the Results overview; StudentView/Dashboard/High School export/Marks still use their old formulas (unchanged on purpose).
 
 ## Export / backup / import
 - Backup: `lib/backup/backup.ts` + `routes/Backup.svelte`. JSON `{ app:'teacher-assistant', format: 1, appVersion, exportedAt, tables, settings }`, `BACKUP_TABLES = HIGH_SCHOOL + PRIVATE`, includes soft-deleted rows and photos. Restore merge (newer wins) or replace (fresh updatedAt so it wins via sync); every written row goes to outbox. Unknown tables ignored; `format > 1` refused as "newer". New tables added to `HIGH_SCHOOL_TABLES` are included automatically (old backups simply lack them).
 - Exports: `routes/Export.svelte` → `export/highSchool.ts` (class/group, semester) or `export/private.ts`, via `run.ts` → XLSX or PDF. Marks: `export/marks.ts` (XLSX/CSV) from Marks screen and Grades CA tab.
-- Import of students: `lib/forms/ImportSheet.svelte` + `parseNames()` (paste one name per line, strips numbering, dedupes). No mark/results import yet.
+- Import of students: `lib/forms/ImportSheet.svelte` + `parseNames()` (paste one name per line, strips numbering, dedupes). Results import: `ResultsImport.svelte` + `domain/resultsImport.ts` (tests/exams/projects → new gradedItem `source:'import'` + gradeEntries; CA → caBases). Undo last import via `saveImport().undo`.
 - Calendar `.ics` export: `util/ics.ts`.
 
 ## Conventions
@@ -132,9 +145,9 @@ Two different formulas coexist:
 
 ## Phase log
 - [x] Phase 1: Avatar toggle (full names)
-- [ ] Phase 2: Flip list layout
-- [ ] Phase 3: Keyboard navigation for mark entry
-- [ ] Phase 4: Results (paste/import) and CA
+- [x] Phase 2: Flip list layout
+- [x] Phase 3: Keyboard navigation for mark entry
+- [x] Phase 4: Results (paste/import) and CA
 
 ## Decisions made
 * Order of work: Phase 1 avatar toggle, Phase 2 flip layout, Phase 3 keyboard navigation, Phase 4 results and CA. Each phase runs in its own conversation.

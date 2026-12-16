@@ -88,12 +88,12 @@
         <VirtualList items={list} rowHeight={$display.showAvatars ? 68 : 56} key={(s: Student) => s.id} label={$t('class.studentList')}>
           {#snippet row(s: Student, i: number)}
             <button class="srow" onclick={() => go('student/' + s.id)}>
-              <span class="idx num">{i + 1}</span>
+              <span class="idx num ltr-num">{i + 1}</span>
               <StudentChip name={s.name} photo={s.photo} size={42}>
                 {#snippet after()}
-                  {#if s.groupId && groupName.get(s.groupId)}<span class="g">{groupName.get(s.groupId)}</span>{/if}
+                  {#if s.groupId && groupName.get(s.groupId)}<span class="g flip-text">{groupName.get(s.groupId)}</span>{/if}
                   {#if s.notes}<span class="dot" title={$t('student.notes')}></span>{/if}
-                  {#if !s.active}<span class="g off">{$t('student.inactive')}</span>{/if}
+                  {#if !s.active}<span class="g off flip-text">{$t('student.inactive')}</span>{/if}
                 {/snippet}
               </StudentChip>
               <span class="chev"><Icon name="chevron" size={18} /></span>

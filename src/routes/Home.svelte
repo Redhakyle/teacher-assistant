@@ -87,16 +87,16 @@
 <div class="page">
   {#if nq}
   <div class="section-head"><h2>{$t('search.results')}</h2></div>
-  <div class="card results">
+  <div class="card results flip-list">
     {#each foundClasses as c (c.id)}
       <button class="rrow" onclick={() => go('class/' + c.id)}>
         <span class="lb" style="--tile:var(--{levelTone(c.level)}); --ink:var(--{levelTone(c.level)}-ink)"><Icon name="classes" size={20} /></span>
-        <span class="rn"><bdi>{c.name}</bdi></span><span class="rs">{levelName(c.level, $t)}</span>
+        <span class="rn"><bdi>{c.name}</bdi></span><span class="rs flip-text">{levelName(c.level, $t)}</span>
       </button>
     {/each}
     {#each foundStudents as s (s.id)}
       <button class="rrow" onclick={() => go('student/' + s.id)}>
-        <StudentChip name={s.name} photo={s.photo} size={40} /><span class="rs"><bdi>{className.get(s.classId) ?? ''}</bdi></span>
+        <StudentChip name={s.name} photo={s.photo} size={40} /><span class="rs flip-text"><bdi>{className.get(s.classId) ?? ''}</bdi></span>
       </button>
     {/each}
     {#if !foundClasses.length && !foundStudents.length}<p class="empty">{$t('search.none')}</p>{/if}
@@ -143,13 +143,13 @@
     <button class="link-btn" onclick={() => openSheet({ kind: 'class' })}>+ {$t('class.add')}</button>
   </div>
   {#if $classes.length}
-    <div class="card clist">
+    <div class="card clist flip-list">
       {#each $classes as c (c.id)}
         <button class="crow" onclick={() => go('class/' + c.id)}>
           <span class="lb" style="--tile:var(--{levelTone(c.level)}); --ink:var(--{levelTone(c.level)}-ink)"><Icon name="classes" size={20} /></span>
           <span class="ct"><span class="cn"><bdi>{c.name}</bdi></span>
-            <span class="cs">{levelName(c.level, $t)}{c.stream ? ' · ' : ''}<bdi>{c.stream}</bdi></span></span>
-          <span class="cc num">{$t('class.nStudents', { n: $studentCounts.get(c.id) ?? 0 })}</span>
+            <span class="cs flip-text">{levelName(c.level, $t)}{c.stream ? ' · ' : ''}<bdi>{c.stream}</bdi></span></span>
+          <span class="cc num flip-text">{$t('class.nStudents', { n: $studentCounts.get(c.id) ?? 0 })}</span>
           <span class="chev2"><Icon name="chevron" size={18} /></span>
         </button>
       {/each}
@@ -268,7 +268,7 @@
   .ct { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .cn { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rrow { --chip-name-weight: 700; --chip-gap: 12px; }
-  .rs { flex: none; max-width: 40%; text-align: end; }
+  .rs { flex: none; max-width: 40%; text-align: var(--list-end); }
   .cs, .rs { font-size: .82rem; color: var(--text-2); }
   .cc { font-size: .82rem; font-weight: 700; color: var(--accent-strong); background: var(--accent-soft); padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
   .chev2 { color: var(--text-3); }

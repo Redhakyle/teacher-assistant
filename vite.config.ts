@@ -45,6 +45,9 @@ export default defineConfig({
     })
   ],
   define: { __APP_VERSION__: JSON.stringify(process.env.npm_package_version ?? '0.1.0') },
-  build: { target: 'es2020', chunkSizeWarningLimit: 600 },
+  // cssTarget: browsers that support logical CSS properties natively (2021+). With the default
+  // (= target es2020) Lightning CSS rewrites margin/padding/inset-inline-* into left/right chosen by
+  // :lang(ar), which ignores `direction` and breaks the "Flip list layout" switch (.flip-list).
+  build: { target: 'es2020', cssTarget: ['chrome89', 'edge89', 'firefox89', 'safari15'], chunkSizeWarningLimit: 600 },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] }
 } as any);
