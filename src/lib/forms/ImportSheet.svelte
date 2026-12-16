@@ -4,7 +4,9 @@
   import { t } from '../i18n';
   import { listStudents, groups, classes } from '../stores/data';
   import { parseClassList, planReorder } from '../domain/studentOrder';
-  import { addStudents, reorderFromPaste } from '../domain/school';
+  import { addStudents, reorderFromPaste, replaceStudents } from '../domain/school';
+  import { previewTrash } from '../domain/trash';
+  import { askDelete, undoToast } from '../stores/deleteFlow';
   import { softDelete } from '../db/repo';
   import { closeSheet } from '../stores/sheets';
   import { toast } from '../stores/toast';
@@ -16,6 +18,8 @@
   let groupId = $state('');
   let step = $state<'paste' | 'preview'>('paste');
   let mode = $state<'add' | 'reorder'>('add');
+  // "Replace existing students" (Phase 5): off by default = append as before.
+  let replace = $state(false);
 
   let cls = $derived($classes.find((c) => c.id === classId));
   let classGroups = $derived($groups.filter((g) => g.classId === classId));
@@ -32,6 +36,19 @@
       const r = await reorderFromPaste(classId, parsed.names, groupId || undefined);
       closeSheet();
       toast($t('import.reordered', { m: r.matched, n: r.added.length }), { actionLabel: $t('common.undo'), action: r.undo });
+      return;
+    }
+    if (replace && existing.length) {
+      // Same confirmation as any delete; the current students go to Recently deleted, the list starts at 1.
+      const p = await previewTrash({ kind: 'students', classId, studentIds: existing.map((s) => s.id) });
+      const ok = await askDelete({
+        title: $t('import.replaceQ', { name: cls?.name ?? '' }), ok: $t('import.replace'), counts: p.counts,
+        note: $t('import.replaceNote', { n: parsed.names.length })
+      });
+      if (!ok) return;
+      const r = await replaceStudents(classId, parsed.names, groupId || undefined);
+      closeSheet();
+      undoToast($t('import.replaced', { n: r.added.length }), r.undo);
       return;
     }
     const added = await addStudents(classId, parsed.names, groupId || undefined);
@@ -58,7 +75,10 @@
       {#if existing.length}
         <Segmented label={$t('import.mode')} bind:value={mode}
           options={[{ value: 'add', label: $t('import.modeAdd') }, { value: 'reorder', label: $t('import.modeReorder') }]} />
-        <p class="hint">{mode === 'add' ? $t('import.addHint', { n: existing.length }) : $t('import.reorderHint')}</p>
+        {#if mode === 'add'}
+          <label class="check"><input type="checkbox" bind:checked={replace} /> <span>{$t('import.replace')}</span></label>
+        {/if}
+        <p class="hint" class:warnhint={mode === 'add' && replace}>{mode === 'reorder' ? $t('import.reorderHint') : replace ? $t('import.replaceHint', { n: existing.length }) : $t('import.addHint', { n: existing.length })}</p>
       {/if}
       {#if classGroups.length && (mode === 'add' || (plan && plan.newNames.length))}
         <label class="field"><span>{$t('import.toGroup')}</span>
@@ -84,7 +104,7 @@
       </ol>
       <div class="form-actions">
         <button class="btn ghost" onclick={() => (step = 'paste')}>{$t('common.back')}</button>
-        <button class="btn" onclick={save}>{mode === 'reorder' ? $t('import.reorderSave') : $t('import.save', { n: parsed.names.length })}</button>
+        <button class="btn" class:dangerbtn={mode === 'add' && replace && existing.length} onclick={save}>{mode === 'reorder' ? $t('import.reorderSave') : mode === 'add' && replace && existing.length ? $t('import.replace') : $t('import.save', { n: parsed.names.length })}</button>
       </div>
     </div>
   {/if}
@@ -92,6 +112,10 @@
 
 <style>
   .hint, .count { color: var(--text-2); font-size: .9rem; }
+  .warnhint { color: var(--danger); font-weight: 600; }
+  .check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 650; }
+  .check input { width: 22px; height: 22px; accent-color: var(--danger); }
+  .dangerbtn { background: var(--danger); color: var(--on-strong); }
   .count { font-weight: 650; color: var(--accent-strong); }
   .note { color: var(--text-2); font-size: .85rem; background: var(--surface-2); border-radius: var(--r-sm); padding: 8px 12px; }
   .warn { color: var(--warning); font-size: .85rem; font-weight: 600; }

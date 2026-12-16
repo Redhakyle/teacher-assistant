@@ -65,4 +65,17 @@ describe('firestore.rules', () => {
     await assertSucceeds(setDoc(doc(me, 'users/teacher/settings/app'), { id: 'app', language: 'ar', updatedAt: 1, _serverAt: serverTimestamp() }));
     await assertFails(setDoc(doc(me, 'users/teacher/settings/other'), { id: 'other', updatedAt: 1, _serverAt: serverTimestamp() }));
   });
+
+  it('Recently deleted: trash items and soft-deleted rows tagged with trashId sync', async () => {
+    const me = env.authenticatedContext('teacher').firestore();
+    const item = {
+      id: 't1', kind: 'students', classId: 'c1', label: '2AS', names: ['Amina'], studentIds: ['s1'],
+      counts: { students: 1, attendance: 3, events: 2, marks: 1, caBases: 0, seats: 1 }, seats: [{ layoutId: 'l1', index: 0, studentId: 's1' }],
+      deletedAt: 10, createdAt: 10, updatedAt: 10, deleted: 0, _serverAt: serverTimestamp()
+    };
+    await assertSucceeds(setDoc(doc(me, 'users/teacher/trash/t1'), item));
+    await assertSucceeds(setDoc(doc(me, 'users/teacher/students/s1'), student({ deleted: 1, trashId: 't1' })));
+    await assertFails(setDoc(doc(me, 'users/teacher/trash/t2'), { ...item, id: 't2', label: 'x'.repeat(81) }));
+    await assertFails(deleteDoc(doc(me, 'users/teacher/trash/t1')));
+  });
 });

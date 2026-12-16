@@ -1,4 +1,5 @@
-import { db } from '../db/db';
+import { db, HIGH_SCHOOL_TABLES } from '../db/db';
+import { moveToTrash, restoreTrash } from './trash';
 import { save, saveMany, patch, softDelete, restore } from '../db/repo';
 import type { SchoolClass, Group, Student, Level } from '../db/types';
 import { maxOrder, planMissingOrders, planReorder, planMove } from './studentOrder';
@@ -12,20 +13,12 @@ export async function createClass(input: { name: string; level: Level; stream: s
 export const updateClass = (id: string, ch: Partial<SchoolClass>) => patch<SchoolClass>('classes', id, ch);
 
 /**
- * Soft-delete a class with its groups and students. Returns an undo function
- * that restores exactly what was deleted.
+ * Delete a whole class with everything in it (groups, students and their data, tests, timetable, seating,
+ * calendar) to Recently deleted. Returns an undo function that restores exactly what was deleted.
  */
 export async function deleteClass(id: string): Promise<() => Promise<void>> {
-  const groups = (await db.groups.where('classId').equals(id).toArray()).filter((g) => !g.deleted).map((g) => g.id);
-  const students = (await db.students.where('classId').equals(id).toArray()).filter((s) => !s.deleted).map((s) => s.id);
-  await softDelete('students', students);
-  await softDelete('groups', groups);
-  await softDelete('classes', [id]);
-  return async () => {
-    await restore('classes', [id]);
-    await restore('groups', groups);
-    await restore('students', students);
-  };
+  const item = await moveToTrash({ kind: 'class', classId: id });
+  return async () => { if (item) await restoreTrash(item.id); };
 }
 
 export async function addGroup(classId: string, name: string) {
@@ -44,9 +37,12 @@ export async function deleteGroup(id: string): Promise<() => Promise<void>> {
   };
 }
 
-/** Highest list order used in a class (deleted rows included, so a restored student never collides). */
+/**
+ * Highest list order among the class's LIVE students. After "Delete all students" a new list starts again at 1;
+ * a restore from Recently deleted renumbers its students at the end if their numbers are taken (domain/trash.ts).
+ */
 async function classMaxOrder(classId: string): Promise<number> {
-  return maxOrder(await db.students.where('classId').equals(classId).toArray());
+  return maxOrder((await db.students.where('classId').equals(classId).toArray()).filter((s) => !s.deleted));
 }
 
 /**
@@ -117,7 +113,31 @@ export async function moveStudent(id: string, delta: -1 | 1) {
   await saveOrders(planMove(cls, id, delta));
 }
 
+/** Delete one student (with their data and seat) to Recently deleted. Returns undo. */
 export async function deleteStudent(id: string): Promise<() => Promise<void>> {
-  await softDelete('students', [id]);
-  return () => restore('students', [id]);
+  const s = await db.students.get(id);
+  const item = s ? await moveToTrash({ kind: 'students', classId: s.classId, studentIds: [id] }) : null;
+  return async () => { if (item) await restoreTrash(item.id); };
+}
+
+/**
+ * "Replace existing students" (paste): the class's current students go to Recently deleted and the pasted
+ * names are added from order 1, in ONE transaction. Undo removes the new students and restores the old ones.
+ */
+export async function replaceStudents(classId: string, names: string[], groupId?: string) {
+  const tables = [...HIGH_SCHOOL_TABLES.map((t) => db.table(t)), db.outbox];
+  return db.transaction('rw', tables, async () => {
+    const current = (await db.students.where('classId').equals(classId).toArray()).filter((s) => !s.deleted).map((s) => s.id);
+    const item = current.length ? await moveToTrash({ kind: 'students', classId, studentIds: current }) : null;
+    const added = await addStudents(classId, names, groupId, 1);
+    return {
+      item, added,
+      undo: async () => {
+        await db.transaction('rw', tables, async () => {
+          await softDelete('students', added.map((s) => s.id));
+          if (item) await restoreTrash(item.id);
+        });
+      }
+    };
+  });
 }

@@ -26,6 +26,8 @@
   import StudentView from './routes/StudentView.svelte';
   import Sheets from './lib/forms/Sheets.svelte';
   import Confirm from './lib/ui/Confirm.svelte';
+  import DeleteDialog from './lib/ui/DeleteDialog.svelte';
+  import Trash from './routes/Trash.svelte';
   import ReminderBanner from './lib/ui/ReminderBanner.svelte';
   import Seating from './routes/Seating.svelte';
   import PrivateStudent from './routes/PrivateStudent.svelte';
@@ -77,6 +79,7 @@
         {:else if $route.path === 'results-paste'}<ResultsImport classId={$route.parts[1]} />
         {:else if $route.path === 'export'}<Export />
         {:else if $route.path === 'backup'}<Backup />
+        {:else if $route.path === 'trash'}<Trash />
         {:else}<Home />{/if}
       </div>
     {/key}
@@ -84,6 +87,7 @@
   <QuickActions bind:open={quickOpen} />
   <Sheets />
   <Confirm />
+  <DeleteDialog />
   <Toasts />
   <UpdatePrompt />
 </div>

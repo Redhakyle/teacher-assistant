@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, fmt } from '../lib/i18n';
-  import { settings, updateSettings, reloadSettings } from '../lib/stores/settings';
+  import { settings, reloadSettings } from '../lib/stores/settings';
   import { back } from '../lib/stores/router';
   import { toast } from '../lib/stores/toast';
   import { askConfirm } from '../lib/stores/confirm';
@@ -9,11 +9,10 @@
   import Segmented from '../lib/ui/Segmented.svelte';
   import PinPad from '../lib/ui/PinPad.svelte';
   import Icon from '../lib/ui/Icon.svelte';
-  import { createBackup, parseBackup, restoreBackup, countLive, backupFileName, type BackupFile } from '../lib/backup/backup';
-  import { download } from '../lib/export/report';
+  import { parseBackup, restoreBackup, countLive, type BackupFile } from '../lib/backup/backup';
+  import { downloadBackup } from '../lib/backup/download';
   import type { Key } from '../lib/i18n';
 
-  const version = __APP_VERSION__;
 
   // A backup contains Private lessons too, so the PIN (when set) guards this screen.
   let pinErr = $state('');
@@ -25,10 +24,7 @@
 
   let saving = $state(false);
   async function saveBackup(silent = false) {
-    const b = await createBackup(version);
-    const name = backupFileName(b);
-    download(JSON.stringify(b), name, 'application/json');
-    await updateSettings({ lastBackupAt: b.exportedAt });
+    const name = await downloadBackup();
     if (!silent) toast($t('bk.saved', { name: '\u200E' + name }));
   }
   async function onBackup() {

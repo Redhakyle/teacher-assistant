@@ -8,6 +8,7 @@
     { key: 'more.export', icon: 'export', tone: 'orange', to: 'export' },
     { key: 'more.settings', icon: 'settings', tone: 'mint', to: 'settings' },
     { key: 'more.backup', icon: 'backup', tone: 'lilac', to: 'backup' },
+    { key: 'more.trash', icon: 'trash', tone: 'yellow', to: 'trash' },
     { key: 'more.language', icon: 'language', tone: 'pink', to: 'settings' }
   ];
 </script>

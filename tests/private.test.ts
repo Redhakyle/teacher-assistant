@@ -58,8 +58,9 @@ describe('PIN', () => {
 describe('separation', () => {
   const files = import.meta.glob('../src/**/*.{ts,svelte}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   // Private screens, their forms, and the shared plumbing (database schema, sheet router, quick actions, settings PIN,
-  // whole-app backup with its PIN gate, demo data) may mention private data. The High School export may not.
-  const allowed = (p: string) => /\/(Private|Pin)[^/]*\.svelte$|\/private\.ts$|\/db\/(db|types|repo)\.ts$|\/sheets\.ts$|\/(Sheets|QuickActions|App|Settings|Backup)\.svelte$|\/domain\/demo\.ts$/.test(p);
+  // whole-app backup with its PIN gate (Backup screen and the delete dialog's "Download backup first"), demo data) may
+  // mention private data. The High School export may not.
+  const allowed = (p: string) => /\/(Private|Pin)[^/]*\.svelte$|\/private\.ts$|\/db\/(db|types|repo)\.ts$|\/sheets\.ts$|\/(Sheets|QuickActions|App|Settings|Backup|DeleteDialog)\.svelte$|\/domain\/demo\.ts$/.test(p);
   it('no High School file reads private tables or the private store', () => {
     expect(Object.keys(files).length).toBeGreaterThan(40);
     const bad = Object.entries(files).filter(([p]) => !allowed(p)).filter(([, src]) => /privateStudents|privateSessions|privatePayments|stores\/private|domain\/private/.test(src)).map(([p]) => p);

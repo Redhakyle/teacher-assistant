@@ -10,6 +10,11 @@ export interface BaseRecord {
   updatedAt: number;
   /** 1 = soft-deleted. Numeric so Dexie can index it. */
   deleted?: 0 | 1;
+  /**
+   * Set while the row sits in "Recently deleted": the id of the `trash` item it was deleted with.
+   * Restore finds every row of an item through it. Missing on rows deleted the old way (undo toast only).
+   */
+  trashId?: string;
 }
 
 export type Category = 'attendance' | 'copybook' | 'assignments' | 'participation' | 'behavior';
@@ -88,6 +93,36 @@ export interface PrivateSession extends BaseRecord {
   reason?: string; rescheduledTo?: string;
 }
 export interface PrivatePayment extends BaseRecord { studentId: string; date: string; amount: number; note?: string }
+
+// ---------- Recently deleted ----------
+/** What a trash item holds, for the list and the confirmation ("12 students, 230 attendance records..."). */
+export interface TrashCounts {
+  students: number; attendance: number; events: number; marks: number; caBases: number; seats: number;
+  /** Whole-class items only. */
+  groups?: number; items?: number; timetable?: number; layouts?: number; calendar?: number;
+}
+/**
+ * One delete the teacher can still restore (kept 30 days, then purged). The deleted rows stay in their own
+ * tables, soft-deleted and tagged with `trashId` = this id, so the delete is one write per row and syncs like
+ * any change. `deleted: 1` here = the item was restored or purged (see `ended`).
+ */
+export interface TrashItem extends BaseRecord {
+  /** 'assessment' = one test/exam/project deleted from the Results overview (with its marks). */
+  kind: 'students' | 'class' | 'assessment';
+  classId: string;
+  /** Class name at delete time (short, ≤80); for 'assessment' the assessment's name. */
+  label: string;
+  /** First few student names, for the list; for 'assessment' the class name. */
+  names: string[];
+  /** 'assessment' only: the deleted gradedItem. */
+  itemId?: string;
+  studentIds: string[];
+  counts: TrashCounts;
+  /** Seats the deleted students had (the seat is emptied, the layout stays). Put back on restore when still free. */
+  seats: { layoutId: string; index: number; studentId: string }[];
+  deletedAt: number;
+  ended?: 'restored' | 'purged';
+}
 
 /** Pending change waiting to be pushed to Firestore (Phase 7). */
 export interface OutboxEntry { seq?: number; table: string; id: string; at: number }

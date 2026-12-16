@@ -5,9 +5,9 @@
   import { t } from '../i18n';
   import { db } from '../db/db';
   import { classes, groups } from '../stores/data';
-  import { addStudents, updateStudent, deleteStudent } from '../domain/school';
+  import { addStudents, updateStudent } from '../domain/school';
+  import { confirmTrash } from '../stores/deleteFlow';
   import { closeSheet } from '../stores/sheets';
-  import { askConfirm } from '../stores/confirm';
   import { toast } from '../stores/toast';
   import { go } from '../stores/router';
   import { resizePhoto } from '../util/image';
@@ -55,12 +55,13 @@
 
   async function remove() {
     if (!id) return;
-    const ok = await askConfirm($t('student.deleteQ', { name }), $t('common.delete'));
-    if (!ok) return;
-    const undo = await deleteStudent(id);
+    // Same flow as every delete: counts, backup, Cancel focused; goes to Recently deleted with Undo.
+    const item = await confirmTrash({ kind: 'students', classId, studentIds: [id] }, {
+      title: $t('student.deleteQ', { name }), ok: $t('common.delete'), done: () => $t('student.deleted', { name })
+    });
+    if (!item) return;
     closeSheet();
     go('class/' + classId);
-    toast($t('student.deleted', { name }), { actionLabel: $t('common.undo'), action: undo });
   }
 </script>
 

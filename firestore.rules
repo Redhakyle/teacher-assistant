@@ -15,7 +15,7 @@ service cloud.firestore {
       return t in ['schoolYears', 'semesters', 'classes', 'groups', 'students', 'assessmentEvents',
                    'attendanceRecords', 'gradedItems', 'gradeEntries', 'timetableSlots', 'seatingLayouts',
                    'calendarItems', 'privateStudents', 'privateSessions', 'privatePayments', 'settings',
-                   'caBases'];
+                   'caBases', 'trash'];
     }
 
     // Optional text field: if present, it must be a string no longer than max.

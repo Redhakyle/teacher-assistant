@@ -15,6 +15,8 @@
   import SemesterChip from '../lib/ui/SemesterChip.svelte';
   import { CATEGORIES, type Student } from '../lib/db/types';
   import { CAT_TONE, CAT_ICON } from '../lib/domain/categories';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { confirmTrash } from '../lib/stores/deleteFlow';
 
   let { id }: { id: string } = $props();
   let cls = $derived($classes.find((c) => c.id === id));
@@ -36,6 +38,37 @@
   let canReorder = $derived($display.studentSort === 'list' && total > 1);
   let reorderList = $derived(canReorder && reordering ? $students.filter((s) => s.classId === id) : null);
   const sortOptions: StudentSort[] = ['list', 'az', 'za'];
+
+  // Select mode (Phase 5): tap rows to tick them (touch and mouse), Shift+click ticks a range of the list as
+  // displayed (current sort, filter and search). Then delete the selection through the shared confirmation.
+  let selecting = $state(false);
+  const selected = new SvelteSet<string>();
+  let anchor = $state<number | null>(null);
+  // Students deleted meanwhile (e.g. on the other device) drop out of the selection.
+  $effect(() => {
+    const alive = new Set($students.filter((s) => s.classId === id).map((s) => s.id));
+    for (const sid of [...selected]) if (!alive.has(sid)) selected.delete(sid);
+  });
+  function startSelect() { reordering = false; selecting = true; selected.clear(); anchor = null; }
+  function stopSelect() { selecting = false; selected.clear(); anchor = null; }
+  function toggle(s: Student, i: number, e: MouseEvent) {
+    if (e.shiftKey && anchor !== null && anchor < list.length) {
+      const on = selected.has(list[anchor].id); // the range takes the state of the row clicked before
+      const [a, b] = anchor < i ? [anchor, i] : [i, anchor];
+      for (const x of list.slice(a, b + 1)) { if (on) selected.add(x.id); else selected.delete(x.id); }
+    } else if (selected.has(s.id)) selected.delete(s.id);
+    else selected.add(s.id);
+    anchor = i;
+  }
+  function selectAll() { for (const s of list) selected.add(s.id); }
+  async function deleteSelected() {
+    const ids = [...selected];
+    if (!ids.length) return;
+    const item = await confirmTrash({ kind: 'students', classId: id, studentIds: ids }, {
+      title: $t('del.selectedQ', { n: ids.length }), ok: $t('sel.delete'), done: (n) => $t('del.moved', { n })
+    });
+    if (item) stopSelect();
+  }
 </script>
 
 {#if cls}
@@ -90,12 +123,28 @@
             {#each sortOptions as o (o)}<option value={o}>{$t(`sort.${o}` as Key)}</option>{/each}
           </select>
         </label>
-        {#if canReorder}
+        {#if !selecting}
+          <button class="chip-btn" onclick={startSelect}><Icon name="check" size={18} />{$t('sel.select')}</button>
+        {/if}
+        {#if canReorder && !selecting}
           <button class="chip-btn" class:on={reordering} aria-pressed={reordering} onclick={() => (reordering = !reordering)}>
             <Icon name={reordering ? 'check' : 'list'} size={18} />{reordering ? $t('sort.reorderDone') : $t('sort.reorder')}
           </button>
         {/if}
       </div>
+    {/if}
+
+    {#if selecting}
+      <div class="selbar" role="toolbar" aria-label={$t('sel.select')}>
+        <strong class="seln" aria-live="polite">{$t('sel.n', { n: selected.size })}</strong>
+        <div class="selbtns">
+          <button class="chip-btn" onclick={selectAll}>{$t('sel.all')}</button>
+          <button class="chip-btn" onclick={() => { selected.clear(); anchor = null; }} disabled={!selected.size}>{$t('sel.clear')}</button>
+          <button class="chip-btn del" onclick={deleteSelected} disabled={!selected.size}><Icon name="trash" size={18} />{$t('sel.delete')}</button>
+          <button class="chip-btn" onclick={stopSelect}>{$t('common.cancel')}</button>
+        </div>
+      </div>
+      <p class="rhint">{$t('sel.hint')}</p>
     {/if}
 
     {#if reorderList}
@@ -123,6 +172,17 @@
       <div class="card listcard">
         <VirtualList items={list} rowHeight={$display.showAvatars ? 68 : 56} key={(s: Student) => s.id} label={$t('class.studentList')}>
           {#snippet row(s: Student, i: number)}
+            {#if selecting}
+              <button class="srow selrow" class:sel={selected.has(s.id)} role="checkbox" aria-checked={selected.has(s.id)} aria-label={s.name} onclick={(e) => toggle(s, i, e)}>
+                <span class="box" aria-hidden="true">{#if selected.has(s.id)}<Icon name="check" size={16} stroke={3} />{/if}</span>
+                <span class="idx num ltr-num">{i + 1}</span>
+                <StudentChip name={s.name} photo={s.photo} size={42}>
+                  {#snippet after()}
+                    {#if s.groupId && groupName.get(s.groupId)}<span class="g flip-text">{groupName.get(s.groupId)}</span>{/if}
+                  {/snippet}
+                </StudentChip>
+              </button>
+            {:else}
             <button class="srow" onclick={() => go('student/' + s.id)}>
               <span class="idx num ltr-num">{i + 1}</span>
               <StudentChip name={s.name} photo={s.photo} size={42}>
@@ -134,6 +194,7 @@
               </StudentChip>
               <span class="chev"><Icon name="chevron" size={18} /></span>
             </button>
+            {/if}
           {/snippet}
         </VirtualList>
       </div>
@@ -176,4 +237,16 @@
   .rhint { color: var(--text-2); font-size: .85rem; margin: 0 0 8px; }
   .mv { flex: none; width: 44px; height: 44px; }
   .mv:disabled { opacity: .3; }
+  .selbar {
+    position: sticky; top: calc(env(safe-area-inset-top) + 6px); z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    background: var(--surface); border-radius: var(--r-md); padding: 8px 10px; margin: 0 0 8px; box-shadow: var(--shadow-2);
+  }
+  .seln { flex: 1; min-width: 7em; }
+  .selbtns { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip-btn:disabled { opacity: .45; }
+  .chip-btn.del { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .selrow { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .selrow.sel { background: var(--accent-soft); }
+  .box { width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--text-3); display: grid; place-items: center; flex: none; color: var(--on-strong); }
+  .sel .box { background: var(--accent-strong); border-color: var(--accent-strong); }
 </style>

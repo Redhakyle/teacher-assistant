@@ -42,7 +42,8 @@
     cloudOff: '<path d="M3 3l18 18"/><path d="M8.5 8.4A6 6 0 0118 9.5a4.8 4.8 0 012.3 8.2M16.5 19H7a4.5 4.5 0 01-1.4-8.8"/>',
     cloudCheck: '<path d="M7 19a4.5 4.5 0 01-.6-9A6 6 0 0118 9.5 4.8 4.8 0 0117.5 19z"/><path d="M9.5 14l2 2 3.5-3.5"/>',
     sync: '<path d="M20 11a8 8 0 00-14.3-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0014.3 4.5L20 16"/><path d="M20 20v-4h-4"/>',
-    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/>'
+    alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/>',
+    trash: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.5a1.5 1.5 0 001.5 1.4h7a1.5 1.5 0 001.5-1.4L18 7"/><path d="M10 11v6M14 11v6"/>'
   } as const;
   export type IconName = keyof typeof ICONS;
 </script>

@@ -4,9 +4,9 @@
   import { classes, groups, students, currentSemester, live } from '../lib/stores/data';
   import { go, back } from '../lib/stores/router';
   import { toast } from '../lib/stores/toast';
-  import { askConfirm } from '../lib/stores/confirm';
+  import { confirmTrash } from '../lib/stores/deleteFlow';
   import { settings } from '../lib/stores/settings';
-  import { setMark, createItem, updateItem, deleteItem, itemMax, GRADE_TYPES, type GradeType } from '../lib/domain/grades';
+  import { setMark, createItem, updateItem, itemMax, GRADE_TYPES, type GradeType } from '../lib/domain/grades';
   import { todayISO } from '../lib/domain/assessment';
   import { caResult, caMaxOf, setCaBase, clearCaBase, colStats, type CaResult } from '../lib/domain/results';
   import { parseGradeToken } from '../lib/domain/resultsImport';
@@ -63,6 +63,7 @@
     return new Map<string, CaResult>(baseRoster.map((s) => [s.id, caResult(bases.get(s.id), ev.get(s.id) ?? [], rec.get(s.id) ?? [], $settings)]));
   });
   let withBase = $derived(baseRoster.filter((s) => caOf.get(s.id)?.base).length);
+  let withImported = $derived(baseRoster.filter((s) => caOf.get(s.id)?.base?.source === 'import').length);
   const num = (x: number | null | undefined) => (x === null || x === undefined ? '—' : String(Math.round(x * 100) / 100));
 
   // Per-student average in % over the tests/exams/projects that have a mark (each on its own maximum).
@@ -177,11 +178,13 @@
   }
   async function removeCol() {
     if (!sheet?.id) return;
-    const name = sheet.title;
-    if (!(await askConfirm($t('grades.deleteQ', { name }), $t('common.delete'), { text: $t('grades.deleteText') }))) return;
-    const undo = await deleteItem(sheet.id);
+    // Goes to Recently deleted with its marks (shared delete dialog shows the counts; restore from there or Undo).
+    const name = sheet.title, itemId = sheet.id;
     sheet = null;
-    toast($t('grades.deleted', { name }), { actionLabel: $t('common.undo'), action: undo });
+    await confirmTrash({ kind: 'assessment', classId, itemId }, {
+      title: $t('grades.deleteQ', { name }), ok: $t('common.delete'),
+      done: () => $t('del.classMoved', { name })
+    });
   }
 </script>
 
@@ -280,7 +283,7 @@
                       oninput={(ev) => { drafts[kca] = ev.currentTarget.value; const c = readCell(ev.currentTarget.value, caMax); bad[kca] = c.kind === 'bad' || c.kind === 'absent'; }}
                       onchange={() => commitCa(s)} onblur={() => commitCa(s)} />
                     {#if ca?.base}
-                      <span class="basetag" title={$t('res.baseOf', { v: num(ca.base.value) + '/' + ca.base.max, date: ca.base.date, m: num(ca.minus) })}>{$t('res.base')}{#if ca.minus} <span class="ltr-num">−{num(ca.minus)}</span>{/if}</span>
+                      <span class="basetag" class:imp={ca.base.source === 'import'} title={$t('res.baseOf', { v: num(ca.base.value) + '/' + ca.base.max, date: ca.base.date, m: num(ca.minus) })}>{ca.base.source === 'import' ? $t('res.baseImp') : $t('res.base')}{#if ca.minus} <span class="ltr-num">−{num(ca.minus)}</span>{/if}</span>
                     {/if}
                   </td>
                   <td class="avgc num ltr-num">{num(avgPct(s.id))}{#if avgPct(s.id) !== null}%{/if}</td>
@@ -303,7 +306,7 @@
       </div>
       {#if !cols.length}<p class="hint">{$t('marks.empty')}</p>{/if}
       <p class="hint">{$t('res.hint')}</p>
-      <p class="hint"><strong>{$t('res.withBase', { n: withBase })}.</strong> {$t('res.baseHint')}</p>
+      <p class="hint"><strong>{$t('res.withBase', { n: withBase })}{#if withImported}{' '}({$t('res.nImported', { n: withImported })}){/if}.</strong> {$t('res.baseHint')}</p>
     {/if}
   </div>
 
@@ -367,6 +370,7 @@
   .cell.ca.based { border-color: var(--mint-ink); border-style: dashed; }
   .cah { min-width: 84px; }
   .cacell { min-width: 84px; }
+  .basetag.imp { color: var(--accent-strong); }
   .basetag { display: block; font-size: .66rem; font-weight: 800; color: var(--mint-ink); text-transform: uppercase; letter-spacing: .03em; margin-top: 2px; white-space: nowrap; }
   .avgh { min-width: 72px; }
   .avgc { font-weight: 700; color: var(--text-2); font-size: .88rem; }

@@ -52,6 +52,25 @@ async function setDeleted(table: DataTable, ids: string[], deleted: 0 | 1) {
   });
 }
 
+/**
+ * Write full rows of several tables in ONE transaction (with their outbox entries), all with the same fresh
+ * `updatedAt`. Used where a change must never be left half done (delete to trash, restore): either every row
+ * is written or none is. Rows replace the stored copy whole, so a field left out (e.g. `trashId`) is removed.
+ */
+export async function putAll(changes: { table: DataTable; rows: BaseRecord[] }[]): Promise<number> {
+  const now = Date.now();
+  const used = changes.filter((c) => c.rows.length);
+  if (!used.length) return now;
+  const tables = [...new Set(used.map((c) => c.table))].map((t) => db.table(t));
+  await db.transaction('rw', [...tables, db.outbox], async () => {
+    for (const c of used) {
+      await db.table(c.table).bulkPut(c.rows.map((r) => ({ ...r, updatedAt: now })));
+      await db.outbox.bulkAdd(c.rows.map((r) => ({ table: c.table, id: r.id, at: now })));
+    }
+  });
+  return now;
+}
+
 /** All live (not deleted) rows of a table. */
 export async function all<T extends BaseRecord>(table: DataTable): Promise<T[]> {
   return (await db.table(table).toArray()).filter((r: T) => !r.deleted);

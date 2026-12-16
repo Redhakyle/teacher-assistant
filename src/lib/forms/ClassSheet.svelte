@@ -3,10 +3,11 @@
   import Segmented from '../ui/Segmented.svelte';
   import { t } from '../i18n';
   import { db } from '../db/db';
-  import { createClass, updateClass, deleteClass } from '../domain/school';
+  import { createClass, updateClass } from '../domain/school';
   import { closeSheet } from '../stores/sheets';
-  import { askConfirm } from '../stores/confirm';
-  import { toast } from '../stores/toast';
+  import { confirmTrash } from '../stores/deleteFlow';
+  import { listStudents } from '../stores/data';
+  import Icon from '../ui/Icon.svelte';
   import { go } from '../stores/router';
   import type { Level } from '../db/types';
 
@@ -42,14 +43,25 @@
     closeSheet();
   }
 
+  // Danger zone (Phase 5). Both go to Recently deleted, after the shared confirmation with counts.
+  let count = $derived(id ? $listStudents.filter((s) => s.classId === id).length : 0);
+  async function removeAllStudents() {
+    if (!id) return;
+    const ids = $listStudents.filter((s) => s.classId === id).map((s) => s.id);
+    const item = await confirmTrash({ kind: 'students', classId: id, studentIds: ids }, {
+      title: $t('del.allQ', { name }), ok: $t('del.allBtn'), done: (n) => $t('del.moved', { n })
+    });
+    if (item) closeSheet();
+  }
   async function remove() {
     if (!id) return;
-    const ok = await askConfirm($t('class.deleteQ', { name }), $t('common.delete'), { text: $t('class.deleteText') });
-    if (!ok) return;
-    const undo = await deleteClass(id);
+    const saved = (await db.classes.get(id))?.name ?? name;
+    const item = await confirmTrash({ kind: 'class', classId: id }, {
+      title: $t('del.classQ', { name: saved }), ok: $t('common.delete'), requireName: saved, done: () => $t('del.classMoved', { name: saved })
+    });
+    if (!item) return;
     closeSheet();
     go('classes');
-    toast($t('class.deleted', { name }), { actionLabel: $t('common.undo'), action: undo });
   }
 </script>
 
@@ -78,12 +90,27 @@
       {/if}
     {/if}
     <div class="form-actions">
-      {#if id}<button type="button" class="btn danger-ghost" onclick={remove}>{$t('common.delete')}</button>{/if}
       <button class="btn" type="submit" disabled={!valid}>{$t('common.save')}</button>
     </div>
   </form>
+  {#if id}
+    <section class="zone" aria-labelledby="dz">
+      <h3 id="dz"><Icon name="trash" size={18} />{$t('del.zone')}</h3>
+      <button type="button" class="btn danger-ghost" onclick={removeAllStudents} disabled={!count}>{$t('del.allBtn')}</button>
+      <p class="hint">{$t('del.allHint')}</p>
+      <button type="button" class="btn solid-danger" onclick={remove}><Icon name="trash" size={18} />{$t('del.classBtn')}</button>
+      <p class="hint">{$t('del.classHint')}</p>
+      <button type="button" class="linkbtn" onclick={() => { closeSheet(); go('trash'); }}>{$t('trash.title')}</button>
+    </section>
+  {/if}
 </Sheet>
 
 <style>
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .zone { margin-top: 22px; padding: 14px; border: 1.5px solid color-mix(in srgb, var(--danger) 40%, transparent); border-radius: var(--r-md); display: flex; flex-direction: column; gap: 8px; }
+  .zone h3 { display: flex; align-items: center; gap: 8px; color: var(--danger); font-size: 1rem; }
+  .zone .btn { width: 100%; }
+  .zone .hint { color: var(--text-2); font-size: .82rem; margin: 0 0 6px; }
+  .solid-danger { background: var(--danger); color: var(--on-strong); }
+  .linkbtn { align-self: center; border: 0; background: none; color: var(--accent-strong); font-weight: 650; min-height: 44px; padding: 0 12px; }
 </style>
