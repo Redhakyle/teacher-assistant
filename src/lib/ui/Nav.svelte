@@ -14,7 +14,7 @@
     { path: 'more', icon: 'more', key: 'nav.more' }
   ];
   // Sub-pages reached from More keep "More" highlighted.
-  const owner: Record<string, string> = { settings: 'more', seating: 'more', timetable: 'more', export: 'more', backup: 'more', class: 'classes', student: 'classes', assess: 'classes', vip: 'private', grades: 'classes', grade: 'classes', scoring: 'more' };
+  const owner: Record<string, string> = { settings: 'more', seating: 'more', timetable: 'more', export: 'more', backup: 'more', class: 'classes', student: 'classes', assess: 'classes', vip: 'private', grades: 'classes', grade: 'classes', scoring: 'more', analytics: 'dashboard' };
   let active = $derived(owner[$route.path] ?? $route.path);
 </script>
 

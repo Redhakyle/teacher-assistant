@@ -83,7 +83,7 @@
 </script>
 
 <div class="page">
-  <div class="page-title"><h1>{$t('dash.title')}</h1><SemesterChip /></div>
+  <div class="page-title"><h1>{$t('dash.title')}</h1><span class="tright"><button class="chip-btn an-link" onclick={() => go(sel === 'all' ? 'analytics' : 'analytics?class=' + sel)}><Icon name="dashboard" size={16} />{$t('an.title')}</button><SemesterChip /></span></div>
 
   {#if !$classes.length}
     <div class="card empty-card"><p class="empty">{$t('dash.emptyHint')}</p><button class="btn" onclick={() => go('classes')}>{$t('nav.classes')}</button></div>
@@ -261,7 +261,9 @@
 </div>
 
 <style>
-  .page-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .page-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .tright { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .an-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
   .pick { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: var(--r-md); padding: 4px 4px 4px 14px; padding-inline: 14px 4px; box-shadow: var(--shadow-1); margin-bottom: 14px; color: var(--text-2); }
   .pick .input { border: 0; background: transparent; box-shadow: none; flex: 1; min-width: 0; font-weight: 700; color: var(--text); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }

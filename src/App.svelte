@@ -7,6 +7,7 @@
   import UpdatePrompt from './lib/ui/UpdatePrompt.svelte';
   import Home from './routes/Home.svelte';
   import Dashboard from './routes/Dashboard.svelte';
+  import Analytics from './routes/Analytics.svelte';
   import Calendar from './routes/Calendar.svelte';
   import Private from './routes/Private.svelte';
   import More from './routes/More.svelte';
@@ -59,6 +60,7 @@
       <div class="view">
         {#if $route.path === 'classes'}<Home />
         {:else if $route.path === 'dashboard'}<Dashboard />
+        {:else if $route.path === 'analytics'}<Analytics />
         {:else if $route.path === 'calendar'}<Calendar />
         {:else if $route.path === 'private'}<Private />
         {:else if $route.path === 'vip' && $route.parts[1]}<PrivateStudent id={$route.parts[1]} />

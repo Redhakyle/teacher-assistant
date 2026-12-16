@@ -3,6 +3,7 @@
   import { go } from '../lib/stores/router';
   import Icon, { type IconName } from '../lib/ui/Icon.svelte';
   const rows: { key: Key; icon: IconName; tone: string; to: string }[] = [
+    { key: 'more.analytics', icon: 'dashboard', tone: 'pink', to: 'analytics' },
     { key: 'more.seating', icon: 'seating', tone: 'teal', to: 'seating' },
     { key: 'more.timetable', icon: 'timetable', tone: 'blue', to: 'timetable' },
     { key: 'more.export', icon: 'export', tone: 'orange', to: 'export' },
