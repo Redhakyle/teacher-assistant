@@ -11,7 +11,7 @@ Compact working notes for feature phases. Read this first; open source files onl
 - Build CSS target: `build.cssTarget` in `vite.config.ts` = Chrome/Edge 89, Firefox 89, Safari 15, so logical properties stay native (the old default lowered them to left/right by `:lang(ar)`, ignoring `direction`). JS target stays es2020.
 - Deploy: push to `main` → `.github/workflows/deploy.yml` runs `npm ci`, `npm test`, `npm run build` (Firebase keys from repo secrets), copies `index.html` to `404.html`, publishes to GitHub Pages (redhakyle.github.io/teacher-assistant).
 - Preview servers for the in-app browser: `.claude/launch.json` (`dev`, `preview`).
-- Baseline (2026-12-15, tag `pre-updates` on 3713933): check 0 errors / 0 warnings; tests 85 passed, 1 skipped (13 files + 1 skipped); build OK. After Phase 3: tests 96 passed, 1 skipped (15 files + 1 skipped). After Phase 4: tests 138 passed, 1 skipped (17 files + 1 skipped).
+- Baseline (2026-12-15, tag `pre-updates` on 3713933): check 0 errors / 0 warnings; tests 85 passed, 1 skipped (13 files + 1 skipped); build OK. After Phase 3: tests 96 passed, 1 skipped (15 files + 1 skipped). Current baseline (2026-12-16, tag `pre-updates-v2` on 452086d): check 0 errors / 0 warnings (386 files); tests 138 passed, 1 skipped (17 files + 1 skipped); build OK (PWA, 30 precache entries).
 
 ## File map
 - `index.html` — reads `ta.prefs` before first paint to set `lang`/`dir`/`data-theme`.
@@ -50,12 +50,14 @@ IndexedDB `teacher-assistant`, Dexie **schema version 2** (v1 = original stores,
 - `outbox` {seq, table, id, at} — local only, queue of changed records.
 - Sync: every write via `repo.ts` adds to `outbox` in the same transaction → engine pushes newest copy in batches (400) → pull listeners per table on `_serverAt > cursor` (cursor in localStorage `ta.sync.cursor.<uid>.<table>`). Conflicts = last-write-wins on `updatedAt` (client and rules); taps never conflict (unique ids). `SYNC_TABLES = HIGH_SCHOOL_TABLES + PRIVATE_TABLES + 'settings'`.
 - **Adding a synced table** needs: type in `types.ts`, a NEW Dexie `version(2)` with the store (never edit v1), add to `HIGH_SCHOOL_TABLES` (→ sync, backup, demo/wipe), add name to `knownTable` in `firestore.rules` AND deploy rules (`npm run deploy:rules`), update `tests-emulator`. Rules also cap docs at 60 fields.
+- **Student order today**: no order field. The `students` store (`stores/data.ts`) sorts ALL students by name (`Intl.Collator(['ar','en'], numeric)`), and every roster (`$students.filter(...)` in ClassView, Assess, GradeItem, Marks, Grades, Results, ResultsImport, Seating tray, Dashboard, GroupsSheet) inherits that order. Only the Results overview has its own sort (name/average/column, `routes/Results.svelte`). Students added in one paste (`addStudents` → `saveMany`) share the same `createdAt` and ULID time part with a random suffix, so the pasted order of EXISTING students cannot be recovered; only new imports can store it. `privStudents` is sorted by name the same way.
+- **Deletion today** (`domain/school.ts`, undo via toast only, no trash, soft-deleted rows are kept forever and synced/backed up): `deleteStudent` soft-deletes only the student row; its events, attendance, grade entries, caBases and seat stay (hidden because rosters drop deleted students). `deleteGroup` soft-deletes the group and un-assigns its students (they stay in the class). `deleteClass` soft-deletes the class + its groups + students. Private: `domain/private.ts deleteStudent` also soft-deletes sessions/payments. UI: StudentSheet, GroupsSheet, ClassSheet, PrivateStudentSheet (`askConfirm` + toast with Undo). `students.active = false` (toggle in StudentSheet) hides a student from rosters but keeps them in ClassView.
 - localStorage keys (device-only): `ta.display.v1` (display prefs), `ta.prefs` (lang/theme/name mirror), `ta.sync.uid`, `ta.sync.last`, `ta.sync.cursor.*`, `ta.dismissed`, `ta.backup.snooze`, `ta.seating.class`, `ta.seating.layout.<classId>`, `ta.seating.fit`, `ta.seating.flip`. Notified reminders live in Cache Storage.
 
 ## Student display
 - `src/lib/ui/StudentChip.svelte` (`name`, `photo?`, `size`, `stack?`, snippets `after` = inline after the name, `children` = lines under it) renders `Avatar` + FULL name and honors `$display.showAvatars`. Names wrap (`overflow-wrap: break-word`), never "…". Styled from the parent with CSS vars `--chip-name-size`, `--chip-name-weight`, `--chip-gap`.
 - `Avatar.svelte` (`name`, `photo?`, `size`) → photo `<img>` or initials circle (tone hashed from name, `initials()` in `names.ts`).
-- Uses StudentChip (toggle applies): ClassView list, Assess list (attendance + all categories), GradeItem list + fast mode, Home search results, Dashboard flagged, Private list, Seating seats (`stack`), tray chips, drag ghost.
+- Uses StudentChip (toggle applies): ClassView list, Assess list (attendance + all categories), GradeItem list + fast mode, Home search results, Dashboard flagged, Private list, GroupsSheet "Assign students" list (size 32), Seating seats (`stack`), tray chips, drag ghost.
 - VirtualList row heights switch with the toggle: ClassView 68/56, Assess 80/74, GradeItem 68/60 (avatars on/off).
 - Seating: seats show avatar above the full name; "Whole room" + avatars on = circle only (as before); "Whole room" + avatars off = full name, or plain initials when a seat is narrower than 52px (container query).
 - Always show the avatar (single-student views, not lists): StudentView hero, PrivateStudent hero, SeatSheet, StudentSheet photo editor.
@@ -131,6 +133,8 @@ Two different formulas coexist:
 - VirtualList fixed row heights (longer names must wrap within the row, not grow it; a different constant per display mode is fine).
 - `parseMark()` 0–20 range is used by every mark screen and the fast keypad; change by adding a max parameter, not by editing the default behavior.
 - Seating pointer/drag code (`touch-action`, long-press) — fragile on touch.
+- The name sort in the `students` store feeds every roster, the Results "Sort by name" (which reverses it) and the exports; change the order through one shared helper, not per screen.
+- A deleted student's rows in other tables (events, grades, caBases, seats) are hidden only because rosters drop the student. Anything that purges must find them through the `studentId` indexes, or orphans stay in sync and backups.
 
 ## Working rules
 1. Do not remove or change existing features, design, or data structure. Changes to data must be ADDITIVE only: new optional fields or new collections with safe defaults. Old data and old backups must keep loading with no migration step the user has to run.
@@ -144,15 +148,19 @@ Two different formulas coexist:
 9. Keep this file short. Edit sections rather than appending history.
 
 ## Phase log
+Phases 1–3 and 6 were already built and committed before this list was revised (1486a47, 452086d; old "Phase 4" = Phase 6 here). Restore points: tag `pre-updates` (3713933, before any phase), tag `pre-updates-v2` (452086d, before Phases 4–5).
 - [x] Phase 1: Avatar toggle (full names)
 - [x] Phase 2: Flip list layout
 - [x] Phase 3: Keyboard navigation for mark entry
-- [x] Phase 4: Results (paste/import) and CA
+- [ ] Phase 4: Keep pasted order, optional sorting
+- [ ] Phase 5: Delete students and groups, Recently deleted
+- [x] Phase 6: Results (paste/import) and CA
 
 ## Decisions made
-* Order of work: Phase 1 avatar toggle, Phase 2 flip layout, Phase 3 keyboard navigation, Phase 4 results and CA. Each phase runs in its own conversation.
+* Order of work: Phase 1 avatar toggle, Phase 2 flip layout, Phase 3 keyboard navigation, Phase 4 keep pasted order, Phase 5 delete students and groups, Phase 6 results and CA. Each phase runs in its own conversation.
 * Display settings (show avatars, flip lists) are stored PER DEVICE (localStorage, one key such as `ta.display.v1`), one shared settings module, NOT synced to Firebase.
 * Results data (assessments and scores) IS synced to Firebase like the other app data, and included in export/backup.
 * Flip layout defaults to OFF and is never changed by switching language. The manual choice is the only control.
 * Continuous Assessment: the automatic CA total is made of five components: attendance, participation, behavior, copybook, assignments. A pasted or typed CA total becomes the BASE for that student and period; new minuses then reduce from it (never below 0).
+* Deleting never erases directly: removed students, groups and their data go to a `trash` collection (restorable, auto-purged after 30 days), after a confirmation that shows counts.
 * Default maximum score is 20 (Algerian grading) but editable per assessment. Decimals accepted with comma or dot.
