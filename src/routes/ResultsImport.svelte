@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t, type Key } from '../lib/i18n';
   import { db } from '../lib/db/db';
-  import { classes, students, semesters, currentSemester, live } from '../lib/stores/data';
+  import { classes, listStudents, semesters, currentSemester, live } from '../lib/stores/data';
   import { route, go, back } from '../lib/stores/router';
   import { toast } from '../lib/stores/toast';
   import { todayISO } from '../lib/domain/assessment';
@@ -36,8 +36,9 @@
   let text = $state('');
 
   let cls = $derived($classes.find((c) => c.id === classId));
-  // The app's class-list order (same as every other screen): numbers-only pastes follow it.
-  let roster = $derived($students.filter((s) => s.classId === classId && s.active));
+  // PURE class-list order (`getListOrder`), never the display sort: a numbers-only paste maps line N to
+  // the Nth student of the class list, whatever A→Z / Z→A the teacher is viewing.
+  let roster = $derived($listStudents.filter((s) => s.classId === classId && s.active));
   let byId = $derived(new Map(roster.map((s) => [s.id, s])));
   let max = $derived(Number(maxText.trim().replace(',', '.')));
   let maxOk = $derived(Number.isFinite(max) && max > 0 && max <= 1000);

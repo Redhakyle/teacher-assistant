@@ -1,4 +1,5 @@
 import { writable } from 'svelte/store';
+import { STUDENT_SORTS, type StudentSort } from '../domain/studentOrder';
 
 // Display preferences for THIS device only (localStorage). Never written to Dexie or Firebase,
 // so each phone/computer keeps its own choice. Add new fields here with a safe default.
@@ -12,9 +13,14 @@ export interface DisplayPrefs {
    * shows. Pure layout: never changes the language, and changing the language never changes it.
    */
   flipLists: boolean;
+  /**
+   * How student lists are shown: 'list' = class list order (pasted/added order), 'az' / 'za' = by name.
+   * Display only: never rewrites the students' `order`.
+   */
+  studentSort: StudentSort;
 }
 
-export const DEFAULT_DISPLAY: DisplayPrefs = { showAvatars: true, flipLists: false };
+export const DEFAULT_DISPLAY: DisplayPrefs = { showAvatars: true, flipLists: false, studentSort: 'list' };
 
 /** Read a stored value; unknown keys and wrong types fall back to the defaults. */
 export function parseDisplay(raw: string | null): DisplayPrefs {
@@ -26,6 +32,7 @@ export function parseDisplay(raw: string | null): DisplayPrefs {
       for (const k of Object.keys(DEFAULT_DISPLAY) as (keyof DisplayPrefs)[]) {
         if (typeof p[k] === typeof DEFAULT_DISPLAY[k]) (out as unknown as Record<string, unknown>)[k] = p[k];
       }
+      if (!STUDENT_SORTS.includes(out.studentSort)) out.studentSort = DEFAULT_DISPLAY.studentSort;
     }
   } catch { /* broken JSON: keep defaults */ }
   return out;

@@ -10,6 +10,8 @@
     minus: '<path d="M5 12h14"/>',
     search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
     chevron: '<path d="M9.5 6l6 6-6 6"/>',
+    up: '<path d="M6 14.5l6-6 6 6"/>',
+    down: '<path d="M6 9.5l6 6 6-6"/>',
     back: '<path d="M14.5 6l-6 6 6 6"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',

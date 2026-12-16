@@ -7,7 +7,9 @@
   import { levelName, levelTone } from '../lib/domain/labels';
   import Icon from '../lib/ui/Icon.svelte';
   import StudentChip from '../lib/ui/StudentChip.svelte';
-  import { display } from '../lib/stores/display';
+  import { display, updateDisplay } from '../lib/stores/display';
+  import { moveStudent } from '../lib/domain/school';
+  import type { StudentSort } from '../lib/domain/studentOrder';
   import Segmented from '../lib/ui/Segmented.svelte';
   import VirtualList from '../lib/ui/VirtualList.svelte';
   import SemesterChip from '../lib/ui/SemesterChip.svelte';
@@ -29,6 +31,11 @@
       (!nq || normName(s.name).includes(nq)));
   });
   let total = $derived($students.filter((s) => s.classId === id).length);
+  // Reorder mode: whole class in list order (filters ignored), up/down buttons rewrite `order` by swapping neighbours.
+  let reordering = $state(false);
+  let canReorder = $derived($display.studentSort === 'list' && total > 1);
+  let reorderList = $derived(canReorder && reordering ? $students.filter((s) => s.classId === id) : null);
+  const sortOptions: StudentSort[] = ['list', 'az', 'za'];
 </script>
 
 {#if cls}
@@ -76,7 +83,36 @@
       <input type="search" dir="auto" bind:value={q} placeholder={$t('class.searchPh')} aria-label={$t('class.searchPh')} />
     </label>
 
-    {#if !total}
+    {#if total}
+      <div class="sortrow">
+        <label class="sortsel"><span>{$t('sort.label')}</span>
+          <select class="input" value={$display.studentSort} onchange={(e) => { updateDisplay({ studentSort: e.currentTarget.value as StudentSort }); }}>
+            {#each sortOptions as o (o)}<option value={o}>{$t(`sort.${o}` as Key)}</option>{/each}
+          </select>
+        </label>
+        {#if canReorder}
+          <button class="chip-btn" class:on={reordering} aria-pressed={reordering} onclick={() => (reordering = !reordering)}>
+            <Icon name={reordering ? 'check' : 'list'} size={18} />{reordering ? $t('sort.reorderDone') : $t('sort.reorder')}
+          </button>
+        {/if}
+      </div>
+    {/if}
+
+    {#if reorderList}
+      <p class="rhint">{$t('sort.reorderHint')}</p>
+      <div class="card listcard">
+        <VirtualList items={reorderList} rowHeight={$display.showAvatars ? 68 : 56} key={(s: Student) => s.id} label={$t('class.studentList')}>
+          {#snippet row(s: Student, i: number)}
+            <div class="srow">
+              <span class="idx num ltr-num">{i + 1}</span>
+              <StudentChip name={s.name} photo={s.photo} size={42} />
+              <button class="icon-btn mv" disabled={i === 0} onclick={() => moveStudent(s.id, -1)} aria-label={$t('sort.moveUp', { name: s.name })}><Icon name="up" size={20} /></button>
+              <button class="icon-btn mv" disabled={i === reorderList.length - 1} onclick={() => moveStudent(s.id, 1)} aria-label={$t('sort.moveDown', { name: s.name })}><Icon name="down" size={20} /></button>
+            </div>
+          {/snippet}
+        </VirtualList>
+      </div>
+    {:else if !total}
       <div class="card emptybox">
         <p class="empty">{$t('class.noStudents')}</p>
         <button class="btn" onclick={() => openSheet({ kind: 'import', classId: id })}>{$t('import.title')}</button>
@@ -133,4 +169,11 @@
   .g.off { color: var(--danger); }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warning); flex: none; }
   .chev { color: var(--text-3); }
+  .sortrow { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; flex-wrap: wrap; }
+  .sortsel { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; color: var(--text-2); font-size: .85rem; font-weight: 650; }
+  .sortsel select { flex: 1; min-width: 0; max-width: 220px; min-height: 44px; padding-block: 0; }
+  .chip-btn.on { background: var(--accent-soft); color: var(--accent-strong); }
+  .rhint { color: var(--text-2); font-size: .85rem; margin: 0 0 8px; }
+  .mv { flex: none; width: 44px; height: 44px; }
+  .mv:disabled { opacity: .3; }
 </style>

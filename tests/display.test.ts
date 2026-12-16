@@ -5,11 +5,11 @@ import { parseDisplay, DEFAULT_DISPLAY, display, updateDisplay, listDir } from '
 describe('display prefs (device-only)', () => {
   it('defaults to avatars on', () => {
     expect(DEFAULT_DISPLAY.showAvatars).toBe(true);
-    expect(parseDisplay(null)).toEqual({ showAvatars: true, flipLists: false });
+    expect(parseDisplay(null)).toEqual({ showAvatars: true, flipLists: false, studentSort: 'list' });
   });
   it('flip defaults to off and old stored values (no flipLists) still load', () => {
     expect(DEFAULT_DISPLAY.flipLists).toBe(false);
-    expect(parseDisplay('{"showAvatars":false}')).toEqual({ showAvatars: false, flipLists: false });
+    expect(parseDisplay('{"showAvatars":false}')).toEqual({ showAvatars: false, flipLists: false, studentSort: 'list' });
     expect(parseDisplay('{"flipLists":true}').flipLists).toBe(true);
     expect(parseDisplay('{"flipLists":"yes"}').flipLists).toBe(false);
   });
@@ -34,7 +34,7 @@ describe('display prefs (device-only)', () => {
     updateDisplay({ showAvatars: true });
     expect(get(display).showAvatars).toBe(true);
     updateDisplay({ flipLists: true });
-    expect(get(display)).toEqual({ showAvatars: true, flipLists: true });
+    expect(get(display)).toEqual({ showAvatars: true, flipLists: true, studentSort: 'list' });
     updateDisplay({ flipLists: false });
   });
 });

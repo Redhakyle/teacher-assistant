@@ -138,6 +138,10 @@
       <input type="checkbox" role="switch" checked={$display.showAvatars} onchange={(e) => updateDisplay({ showAvatars: e.currentTarget.checked })} /></label>
     <label class="toggle"><span>{$t('display.flipLists')}<small class="tsub">{$t('display.flipHint')}</small></span>
       <input type="checkbox" role="switch" checked={$display.flipLists} onchange={(e) => updateDisplay({ flipLists: e.currentTarget.checked })} /></label>
+    <div class="field"><span>{$t('sort.label')}</span>
+      <Segmented label={$t('sort.label')} value={$display.studentSort} onchange={(v) => updateDisplay({ studentSort: v })}
+        options={[{ value: 'list', label: $t('sort.list') }, { value: 'az', label: $t('sort.az') }, { value: 'za', label: $t('sort.za') }]} />
+      <small class="tsub">{$t('sort.hint')}</small></div>
     <p class="dhint">{$t('display.deviceOnly')}</p>
   </section>
 

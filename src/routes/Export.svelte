@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../lib/i18n';
   import { settings } from '../lib/stores/settings';
+  import { display } from '../lib/stores/display';
   import { back, go } from '../lib/stores/router';
   import { classes, groups, semesters, currentSemester, schoolYears } from '../lib/stores/data';
   import { toast } from '../lib/stores/toast';
@@ -32,7 +33,7 @@
   async function download() {
     busy = true;
     try {
-      const data = await loadClassData(classId, semesterId, groupId || undefined);
+      const data = await loadClassData(classId, semesterId, groupId || undefined, $display.studentSort, $settings.language);
       if (!data) throw new Error('missing');
       if (!data.students.length) { toast($t('exp.noStudents')); return; }
       const rep = classReport(data, { tr: $t, rtl: $settings.language === 'ar', settings: $settings, fmtDate: dmy, today: todayISO() });

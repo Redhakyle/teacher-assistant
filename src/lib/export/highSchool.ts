@@ -1,3 +1,4 @@
+import { sortStudents, type StudentSort } from '../domain/studentOrder';
 import { db } from '../db/db';
 import { CATEGORIES } from '../db/types';
 import type { AssessmentEvent, AttendanceRecord, GradedItem, GradeEntry, Student, Group, Category } from '../db/types';
@@ -128,17 +129,16 @@ export function classReport(d: ClassData, o: ReportOpts): Report {
 }
 
 /** Read one class (optionally one group) and one semester from the local database. */
-export async function loadClassData(classId: string, semesterId: string, groupId?: string): Promise<ClassData | null> {
+export async function loadClassData(classId: string, semesterId: string, groupId?: string, sort: StudentSort = 'list', lang = 'en'): Promise<ClassData | null> {
   const alive = <T extends { deleted?: 0 | 1 }>(l: T[]) => l.filter((x) => !x.deleted);
   const cls = await db.classes.get(classId);
   const sem = await db.semesters.get(semesterId);
   if (!cls || !sem) return null;
   const year = await db.schoolYears.get(sem.yearId);
   const groups = alive(await db.groups.where('classId').equals(classId).toArray());
-  const coll = new Intl.Collator(['ar', 'en'], { sensitivity: 'base', numeric: true });
-  const students = alive(await db.students.where('classId').equals(classId).toArray())
-    .filter((x) => x.active !== false && (!groupId || x.groupId === groupId))
-    .sort((a, b) => coll.compare(a.name, b.name));
+  // Same order as the screens: the device's student sort (class list order by default).
+  const students = sortStudents(alive(await db.students.where('classId').equals(classId).toArray())
+    .filter((x) => x.active !== false && (!groupId || x.groupId === groupId)), sort, lang);
   const ids = new Set(students.map((x) => x.id));
   const events = alive(await db.assessmentEvents.where('[classId+semesterId]').equals([classId, semesterId]).toArray()).filter((e) => ids.has(e.studentId));
   const records = alive(await db.attendanceRecords.where('[classId+semesterId+date]').between([classId, semesterId, ''], [classId, semesterId, '￿']).toArray()).filter((r) => ids.has(r.studentId));

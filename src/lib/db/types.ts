@@ -27,6 +27,11 @@ export interface SchoolClass extends BaseRecord { name: string; level: Level; st
 export interface Group extends BaseRecord { classId: string; name: string }
 export interface Student extends BaseRecord {
   classId: string; groupId?: string; name: string; notes: string; photo?: string; active: boolean;
+  /**
+   * Permanent position in the class list (the order students were pasted or added; 1, 2, 3...).
+   * Optional: rows from before Phase 4 get one on load (`domain/studentOrder.ts`). Display sorting never changes it.
+   */
+  order?: number;
 }
 /** Append-only scoring event (one tap). Scores are always computed from these. */
 export interface AssessmentEvent extends BaseRecord {
