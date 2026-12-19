@@ -197,3 +197,46 @@ Phases 1–3 and 6 were already built and committed before this list was revised
 * Default maximum score is 20 (Algerian grading) but editable per assessment. Decimals accepted with comma or dot.
 * Analytics progress: the average line has its own small /20 panel above the 100% band bars (same columns), not a second y axis on the bars. At-risk counts the CA total (not its parts) as an assessment, and is left out of printouts (names of weak students should not be shown to a class).
 * Compare classes: an assessment is matched across classes by its order in the term (Test 1 = each class's first test by date), and each class's own title/date is shown; a class without it shows "no such assessment", never 0.
+
+## Update 6: Timetable with Groups and VIP (colors)
+
+### Goal
+One timetable showing high-school class groups AND Private/VIP sessions together, each with its own color, in day and week views.
+
+### Hard rules
+- EXTEND what exists (class groups, VIP section, weekly timetable, students). No parallel copies. A session points to a class by `classId`; students are never duplicated.
+- Follow the repo's stack and conventions (PWA, Firebase sync, free hosting only, EN/AR with RTL). No paid services. New dependency only if truly needed, justified in one line.
+- All user-visible text goes through the existing i18n files (EN + AR).
+- Display prefs (view mode, filter) are per device and not synced. Data (classes, sessions, colors) syncs via Firebase and works offline.
+- Time: `startMin`/`endMin` are integers (minutes from midnight). Dates are `YYYY-MM-DD` strings in Africa/Algiers. No UTC date math for display.
+- Week start day comes from a setting (default Sunday).
+
+### Data model (additions)
+Class = a `classes` row (High School, kind 'group') OR a `privateStudents` row (VIP, kind 'vip'). `kind` is NOT stored (PrivateStudent already uses `kind` for individual/group): derive it with `classKind`. Add `color?` (hex, single source of truth; sessions never store a color) and `subject?` to both; `notes?` to `SchoolClass` (VIP already has `notes`). VIP rate = existing `PrivateStudent.hourlyRate` (no `rateDA`).
+Session (table `timetableSessions`, type `TimetableSession`; not `privateSessions`, which is the VIP lesson/payment log): `id`, `classId`, `groupId?` (sub-group, kept from old slots), `weekday` (0-6), `startMin`, `endMin`, `room?`, `notes?`, `recurrence` ({type:'weekly', startDate, endDate?} or {type:'once', date}), `exceptions` ({'YYYY-MM-DD': {cancelled:true} | {startMin?, endMin?, room?, notes?}}), `createdAt`, `updatedAt`.
+Recurring sessions are NOT stored expanded. Occurrences are computed for the visible date range. "This session only" = write an exception. "Whole series" = edit/delete the session doc.
+Settings: `weekStart` (0-6, default 0 = Sunday), synced like `weekDays`.
+
+### Shared helpers (one file, reused everywhere)
+overlaps(a,b), expandOccurrences(sessions, from, to), textColorFor(hex) (WCAG luminance, light/dark text), colorDistance(hex1,hex2) (perceptual), PRESET_COLORS (12, colorblind-friendly).
+
+### Phase status (tick when done, add file paths and decisions under Notes)
+- [x] P1 Audit, model, migration, helpers
+- [x] P2 Class color + session forms
+- [x] P3 Timetable views, filters, legend, details
+- [x] P4 Single vs series edit/delete, empty states, validation
+- [x] P5 RTL, mobile/desktop, offline, rules, QA
+
+### Notes from earlier phases (keep under 15 lines)
+- P1 files: `src/lib/domain/schedule.ts` (PRESET_COLORS, overlaps, expandOccurrences(sessions, from, to, {includeCancelled}), textColorFor, contrastRatio, luminance, colorDistance (CIE76), nextPresetColor, classKind, toMin/fromMin, todayAlgiers, addDays, weekdayOf, startOfWeek); `src/lib/domain/timetableMigrate.ts` (ensureClassColors, ensureSessionsFromSlots, ensureTimetableData, watchTimetableData, slotSessionId, vipSessionId); tests `tests/schedule.test.ts`, `tests/timetableMigrate.test.ts`.
+- Model: `TimetableSession`/`SessionException`/`SessionRecurrence` in `db/types.ts`; Dexie v4 `timetableSessions`; `SHARED_TABLES` in `db/db.ts` (in SYNC_TABLES and BACKUP_TABLES); `weekStart` in `AppSettings`; `firestore.rules` knows `timetableSessions` + `color` ≤ 9 chars (deployed 2026-12-18).
+- Migration runs from `main.ts` (`watchTimetableData`, debounced 2 s on load, sync pull, restore). Colors: classes then VIP by createdAt, first unused preset, then least used; never overwrites. Sessions: fixed ids `tts_<slotId>` / `tts_<vipId>_<index>`, created only if the id is missing (a deleted session never comes back); series start = the old entry's createdAt date (Algiers); VIP time with no end = 60 min.
+- BACKUP: old `timetableSlots` rows and `PrivateStudent.schedule` are untouched and still feed Home/Timetable/SlotSheet/PrivateStudent. P3 must switch those screens to sessions and stop the conversion; delete the old data only after the teacher confirms.
+- P2 new: `src/lib/ui/ColorField.svelte` (12 presets + custom hex, preview chip, similar-color warning ΔE<15 naming the class); `src/lib/forms/SessionSheet.svelte` (sheet kind 'session'); `src/lib/domain/sessions.ts` (add/update/delete series); `ttSessions` store in `stores/data.ts`; `isHex`, `similarColors`, `findConflicts` in `schedule.ts`; tests `tests/scheduleForms.test.ts`. Edited: `ClassSheet.svelte`, `PrivateStudentSheet.svelte` (Group/VIP switch on creation swaps between the two existing forms; type locked after; subject, notes, color), `Sheets.svelte`, `stores/sheets.ts`, `domain/school.ts` (createClass takes color/subject/notes), `routes/Timetable.svelte` (temporary "Add a session" button), `i18n/en.ts`+`ar.ts`, `tests/private.test.ts` (forms allowed; VIP names hidden while the PIN lock is on).
+- P2 decisions: color picks save at once in edit (create: on Save); new class/VIP default = `nextPresetColor`. VIP rate optional (blank = 0). Students stay in the existing class list (edit form links to it). Conflicts: weekly vs weekly by series dates; a one-date session vs the other's real occurrence that day. Session delete = whole series (single date in P4).
+- Open for P4: class delete (`domain/trash.ts` gather) must also take that class's `timetableSessions`; VIP delete likewise.
+- P3 new: `src/lib/stores/timetableView.ts` (device-only Day/Week + filter, key `ta.timetable.v1`); `layoutDay` (side-by-side lanes per overlap cluster) + `weekDates` in `schedule.ts`; tests `tests/timetableView.test.ts`. Edited: `routes/Timetable.svelte` (rewritten on sessions: week grid + day view with week strip, filter select + legend chips, details sheet with Edit -> session form, empty state, today highlight + now line, week-start select beside School days; phone: icon-only Add, sideways-scrolling week centred on today), `routes/Home.svelte` (today's classes from sessions), `i18n/en.ts`+`ar.ts` (tt.*), `tests/private.test.ts` (Timetable allowed to read VIP; names hidden under the PIN lock).
+- P4 new: `tests/sessionEdit.test.ts`. Edited: `domain/sessions.ts` (setException/cancelDate/restoreDate/overrideFor, splitSeries = "This and following", endSeriesBefore; each one whole-row write in one transaction, returns undo), `forms/SessionSheet.svelte` (scope one/following/series, notes field, busy + EN/AR errors), `routes/Timetable.svelte` (Delete + scope chooser for weekly, cancelled faded + Restore in day view; week view hides cancelled; empty state ignores orphan sessions), `stores/sheets.ts`, `forms/Sheets.svelte`, `domain/trash.ts` (class delete takes its sessions, `counts.sessions`), `domain/private.ts` (VIP delete takes its sessions, one transaction), `domain/school.ts` + `domain/demo.ts` (sessions table included), `forms/ClassSheet.svelte`, `forms/PrivateStudentSheet.svelte`, `ui/DeleteDialog.svelte`, `routes/Trash.svelte`, `db/types.ts`, `i18n/en.ts`+`ar.ts`.
+- P4 decisions: one date = exception only (cancel without confirm, Undo + Restore); following/series/one-off delete confirm. Class/VIP delete always takes its sessions (listed in the confirm) instead of an opt-out, so no orphans. Firebase: local write is atomic; a failed push stays in the outbox, sync chip shows the error.
+- P5 fixes: `routes/Timetable.svelte` (legend chips + inline Restore 44px; no opacity on block text/badges/dimmed chips (contrast); a week day with overlapping sessions widens to 84px a lane; time wraps after the dash; cancelled block wraps Restore under the name; lanes computed once per day), `ui/ColorField.svelte` (swatches ≥44px), `forms/SessionSheet.svelte` (time/date inputs dir=ltr), `ui/Sheet.svelte` (lifts above the Android keyboard via visualViewport, focused field scrolled into view). Tests: `tests/timetableP5.test.ts` (week boundary, year end, Algiers today, 60 sessions), emulator rules + offline-sync cases in `tests-emulator/`. All 12 presets ≥5.19:1 with the chosen text.
+- Still open (P5): old `SlotSheet`, `PrivateStudent` "usual times" and the slot/VIP-schedule conversion still exist (conversion kept running as a bridge); remove after the teacher confirms. Legend lists only classes that have sessions.

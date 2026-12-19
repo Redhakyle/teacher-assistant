@@ -1,10 +1,10 @@
-import { db, HIGH_SCHOOL_TABLES } from '../db/db';
+import { db, HIGH_SCHOOL_TABLES, SHARED_TABLES } from '../db/db';
 import { moveToTrash, restoreTrash } from './trash';
 import { save, saveMany, patch, softDelete, restore } from '../db/repo';
 import type { SchoolClass, Group, Student, Level } from '../db/types';
 import { maxOrder, planMissingOrders, planReorder, planMove } from './studentOrder';
 
-export async function createClass(input: { name: string; level: Level; stream: string; weeklyHours: number }, groupNames: string[] = []) {
+export async function createClass(input: Pick<SchoolClass, 'name' | 'level' | 'stream' | 'weeklyHours'> & Partial<Pick<SchoolClass, 'color' | 'subject' | 'notes'>>, groupNames: string[] = []) {
   const c = await save<SchoolClass>('classes', input);
   if (groupNames.length) await saveMany<Group>('groups', groupNames.map((name) => ({ classId: c.id, name })));
   return c;
@@ -125,7 +125,7 @@ export async function deleteStudent(id: string): Promise<() => Promise<void>> {
  * names are added from order 1, in ONE transaction. Undo removes the new students and restores the old ones.
  */
 export async function replaceStudents(classId: string, names: string[], groupId?: string) {
-  const tables = [...HIGH_SCHOOL_TABLES.map((t) => db.table(t)), db.outbox];
+  const tables = [...HIGH_SCHOOL_TABLES.map((t) => db.table(t)), ...SHARED_TABLES.map((t) => db.table(t)), db.outbox];
   return db.transaction('rw', tables, async () => {
     const current = (await db.students.where('classId').equals(classId).toArray()).filter((s) => !s.deleted).map((s) => s.id);
     const item = current.length ? await moveToTrash({ kind: 'students', classId, studentIds: current }) : null;

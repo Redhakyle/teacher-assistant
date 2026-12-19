@@ -19,24 +19,26 @@
   let next3 = $derived(upcoming($calendarItems, new Date(), 3));
   const dd = (s: string) => new Date(s + 'T12:00');
   import { live, groups } from '../lib/stores/data';
-  import { slotsForDay } from '../lib/domain/timetable';
   import { todayISO } from '../lib/domain/assessment';
-  import type { TimetableSlot } from '../lib/db/types';
+  import { expandOccurrences, todayAlgiers, fromMin } from '../lib/domain/schedule';
 
-  // Today's classes come from the weekly timetable; "attendance taken" = an attendance tap (or an older-style
+  // Today's classes come from the Update 6 timetable sessions (High School classes only here; cancelled
+  // dates left out, one-date changes applied). "Attendance taken" = an attendance tap (or an older-style
   // attendance record) exists today for that class (and group).
-  const todayDay = new Date().getDay();
+  type TodaySlot = { id: string; classId: string; groupId?: string; start: string; end: string; room?: string };
   const today = live(async () => {
-    const slots = slotsForDay((await db.timetableSlots.toArray()).filter((s) => !s.deleted), todayDay);
+    const d0 = todayAlgiers();
+    const slots: TodaySlot[] = expandOccurrences((await db.timetableSessions.toArray()).filter((s) => !s.deleted), d0, d0)
+      .map((o) => ({ id: o.sessionId, classId: o.classId, groupId: o.groupId, start: fromMin(o.startMin), end: fromMin(o.endMin), room: o.room }));
     const d = todayISO();
     const recs: { classId: string; studentId: string }[] = [
       ...(await db.attendanceRecords.filter((r) => r.date === d && !r.deleted).toArray()),
       ...(await db.assessmentEvents.filter((e) => e.date === d && e.category === 'attendance' && !e.deleted).toArray())
     ];
     const studentGroup = new Map((await db.students.toArray()).map((s) => [s.id, s.groupId]));
-    const done = (s: TimetableSlot) => recs.some((r) => r.classId === s.classId && (!s.groupId || studentGroup.get(r.studentId) === s.groupId));
+    const done = (s: TodaySlot) => recs.some((r) => r.classId === s.classId && (!s.groupId || studentGroup.get(r.studentId) === s.groupId));
     return slots.map((s) => ({ slot: s, done: done(s) }));
-  }, [] as { slot: TimetableSlot; done: boolean }[]);
+  }, [] as { slot: TodaySlot; done: boolean }[]);
   let todayList = $derived($today.filter((x) => $classes.some((c) => c.id === x.slot.classId)));
   let classesToday = $derived(todayList.length);
   let attendanceDone = $derived(todayList.filter((x) => x.done).length);

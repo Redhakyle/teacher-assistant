@@ -78,4 +78,24 @@ describe('firestore.rules', () => {
     await assertFails(setDoc(doc(me, 'users/teacher/trash/t2'), { ...item, id: 't2', label: 'x'.repeat(81) }));
     await assertFails(deleteDoc(doc(me, 'users/teacher/trash/t1')));
   });
+
+  it('Update 6: classes, VIP and timetable sessions belong to the signed-in teacher only', async () => {
+    const me = env.authenticatedContext('teacher').firestore();
+    const other = env.authenticatedContext('someone-else').firestore();
+    const anon = env.unauthenticatedContext().firestore();
+    const base = { createdAt: 1, updatedAt: 10, deleted: 0, _serverAt: serverTimestamp() };
+    const cls = { id: 'c1', name: '1AS', level: 1, stream: 'Sci', weeklyHours: 3, color: '#0072B2', ...base };
+    const vip = { id: 'p1', name: 'Rania', kind: 'individual', hourlyRate: 1500, color: '#E69F00', ...base };
+    const ses = { id: 'x1', classId: 'c1', weekday: 0, startMin: 480, endMin: 540, recurrence: { type: 'weekly', startDate: '2026-12-27' },
+      exceptions: { '2027-01-03': { cancelled: true } }, ...base };
+    for (const [path, d] of [['classes/c1', cls], ['privateStudents/p1', vip], ['timetableSessions/x1', ses]] as const) {
+      await assertSucceeds(setDoc(doc(me, `users/teacher/${path}`), d));
+      await assertSucceeds(getDoc(doc(me, `users/teacher/${path}`)));
+      await assertFails(getDoc(doc(other, `users/teacher/${path}`)));
+      await assertFails(getDoc(doc(anon, `users/teacher/${path}`)));
+      await assertFails(setDoc(doc(other, `users/teacher/${path}`), { ...d, updatedAt: 99 }));
+      await assertFails(setDoc(doc(anon, `users/teacher/${path}`), { ...d, updatedAt: 99 }));
+    }
+    await assertFails(setDoc(doc(me, 'users/teacher/classes/c2'), { ...cls, id: 'c2', color: '#0072B2FF00' })); // color too long
+  });
 });

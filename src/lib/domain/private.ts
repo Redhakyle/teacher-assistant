@@ -1,4 +1,5 @@
 import { save, patch, softDelete, restore } from '../db/repo';
+import { db } from '../db/db';
 import type { PrivateStudent, PrivateSession, PrivatePayment } from '../db/types';
 
 /**
@@ -76,13 +77,24 @@ export const saveSession = (s: Partial<PrivateSession> & Omit<PrivateSession, 'i
 export const savePayment = (p: Partial<PrivatePayment> & Omit<PrivatePayment, 'id' | 'createdAt' | 'updatedAt'>) =>
   p.id ? patch<PrivatePayment>('privatePayments', p.id, p) : save<PrivatePayment>('privatePayments', p);
 export async function remove(table: 'privateSessions' | 'privatePayments', id: string) { await softDelete(table, [id]); return () => restore(table, [id]); }
-/** Delete a student with all their sessions and payments; returns undo. */
+/**
+ * Delete a student with all their lessons, payments and timetable sessions (Update 6: no orphan session),
+ * in ONE transaction (all or nothing); returns undo.
+ */
 export async function deleteStudent(id: string, sessionIds: string[], paymentIds: string[]) {
-  await softDelete('privateSessions', sessionIds);
-  await softDelete('privatePayments', paymentIds);
-  await softDelete('privateStudents', [id]);
-  return async () => { await restore('privateStudents', [id]); await restore('privateSessions', sessionIds); await restore('privatePayments', paymentIds); };
+  const all = ['privateStudents', 'privateSessions', 'privatePayments', 'timetableSessions'] as const;
+  const tt = (await db.timetableSessions.where('classId').equals(id).toArray()).filter((s) => !s.deleted).map((s) => s.id);
+  const run = (fn: typeof softDelete) => db.transaction('rw', [...all.map((t) => db.table(t)), db.outbox], async () => {
+    await fn('privateSessions', sessionIds);
+    await fn('privatePayments', paymentIds);
+    await fn('timetableSessions', tt);
+    await fn('privateStudents', [id]);
+  });
+  await run(softDelete);
+  return () => run(restore);
 }
+/** Live timetable sessions of a class or VIP student (for the delete warning). */
+export const countTtSessions = async (classId: string) => (await db.timetableSessions.where('classId').equals(classId).toArray()).filter((s) => !s.deleted).length;
 
 // ---------- PIN (hashed with a random salt, never stored in plain text) ----------
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');

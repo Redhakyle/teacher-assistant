@@ -6,14 +6,35 @@
   import { db } from '../db/db';
   import { settings } from '../stores/settings';
   import { privSessions, privPayments } from '../stores/private';
-  import { addStudent, updateStudent, deleteStudent } from '../domain/private';
+  import { addStudent, updateStudent, deleteStudent, countTtSessions } from '../domain/private';
   import { closeSheet } from '../stores/sheets';
   import { askConfirm } from '../stores/confirm';
   import { toast } from '../stores/toast';
   import { go } from '../stores/router';
   import type { PrivateStudent } from '../db/types';
+  import ColorField from '../ui/ColorField.svelte';
+  import { classes } from '../stores/data';
+  import { privStudents } from '../stores/private';
+  import { openSheet } from '../stores/sheets';
+  import { nextPresetColor, isHex } from '../domain/schedule';
 
-  let { id }: { id?: string } = $props();
+  // `fromClass`: opened by the Group / VIP switch of the class form, so show the switch here too.
+  let { id, fromClass = false }: { id?: string; fromClass?: boolean } = $props();
+  let subject = $state('');
+  let color = $state('');
+  let colorTouched = false;
+  $effect(() => {
+    if (id || colorTouched) return;
+    color = nextPresetColor([...$classes.map((c) => c.color), ...$privStudents.map((s) => s.color)]);
+  });
+  async function saveColor(hex: string) {
+    colorTouched = true;
+    if (!id) return;
+    await updateStudent(id, { color: hex });
+    toast($t('color.saved'));
+  }
+  let type = $state<'group' | 'vip'>('vip');
+  $effect(() => { if (!id && type === 'group') openSheet({ kind: 'class' }); });
   let name = $state('');
   let kind = $state<PrivateStudent['kind']>('individual');
   let rate = $state('');
@@ -28,7 +49,9 @@
     if (!id) return;
     db.privateStudents.get(id).then((s) => {
       if (!s) return;
-      name = s.name; kind = s.kind; rate = String(s.hourlyRate); notes = s.notes; active = s.active;
+      name = s.name; kind = s.kind; rate = s.hourlyRate ? String(s.hourlyRate) : ''; notes = s.notes; active = s.active;
+      subject = s.subject ?? '';
+      color = s.color && isHex(s.color) ? s.color.toUpperCase() : nextPresetColor([...$classes.map((x) => x.color), ...$privStudents.map((x) => x.color)]);
       usePkg = !!s.package; pkgHours = s.package ? String(s.package.hours) : ''; pkgPrice = s.package ? String(s.package.price) : '';
       schedule = s.schedule ? s.schedule.map((x) => ({ ...x, end: x.end ?? '' })) : [];
     });
@@ -38,14 +61,16 @@
   // "To" is optional (older entries have none); when given it must be later than "From".
   const badRange = (x: { time: string; end?: string }) => isTime(x.end) && (!isTime(x.time) || x.end! <= x.time);
   let rangeError = $derived(schedule.some(badRange));
-  let valid = $derived(name.trim().length > 0 && num(rate) >= 0 && (!usePkg || (num(pkgHours) > 0 && num(pkgPrice) >= 0)) && !rangeError);
+  let rateOk = $derived(rate.trim() === '' || num(rate) >= 0);
+  let valid = $derived(name.trim().length > 0 && rateOk && (!usePkg || (num(pkgHours) > 0 && num(pkgPrice) >= 0)) && !rangeError);
   let pkgRate = $derived(usePkg && num(pkgHours) > 0 && num(pkgPrice) >= 0 ? num(pkgPrice) / num(pkgHours) : null);
 
   async function submit(e: Event) {
     e.preventDefault();
     if (!valid) return;
     const data = {
-      name: name.trim(), kind, hourlyRate: num(rate), notes: notes.trim(), active,
+      name: name.trim(), kind, hourlyRate: rate.trim() === '' ? 0 : num(rate), notes: notes.trim(), active,
+      subject: subject.trim() || undefined, ...(isHex(color) ? { color } : {}),
       package: usePkg ? { hours: num(pkgHours), price: num(pkgPrice) } : undefined,
       schedule: schedule.filter((x) => isTime(x.time)).map((x) => ({ day: Number(x.day), time: x.time, ...(isTime(x.end) ? { end: x.end } : {}) }))
     };
@@ -55,8 +80,12 @@
   }
   async function remove() {
     if (!id) return;
-    if (!(await askConfirm($t('vip.deleteQ', { name }), $t('common.delete'), { text: $t('vip.deleteText') }))) return;
-    const undo = await deleteStudent(id, $privSessions.filter((s) => s.studentId === id).map((s) => s.id), $privPayments.filter((p) => p.studentId === id).map((p) => p.id));
+    const n = await countTtSessions(id);
+    const text = $t('vip.deleteText') + (n ? ' ' + $t('vip.deleteTt', { n }) : '');
+    if (!(await askConfirm($t('vip.deleteQ', { name }), $t('common.delete'), { text }))) return;
+    let undo: () => Promise<void>;
+    try { undo = await deleteStudent(id, $privSessions.filter((s) => s.studentId === id).map((s) => s.id), $privPayments.filter((p) => p.studentId === id).map((p) => p.id)); }
+    catch (e) { console.error(e); toast($t('session.errSave')); return; }
     closeSheet();
     go('private');
     toast($t('vip.deleted', { name }), { actionLabel: $t('common.undo'), action: undo });
@@ -65,12 +94,24 @@
 
 <Sheet open={true} title={id ? $t('vip.editStudent') : $t('vip.addStudent')} onclose={closeSheet}>
   <form class="form" onsubmit={submit}>
+    {#if !id && fromClass}
+      <div class="field"><span class="lbl">{$t('class.type')}</span>
+        <Segmented label={$t('class.type')} bind:value={type} options={[{ value: 'group', label: $t('class.typeGroup') }, { value: 'vip', label: $t('class.typeVip') }]} />
+      </div>
+    {:else if id}
+      <p class="locked"><Icon name="lock" size={16} />{$t('class.typeLocked', { type: $t('class.typeVip') })}</p>
+    {/if}
     <label class="field"><span>{$t('vip.name')}</span><input class="input" dir="auto" bind:value={name} maxlength="80" required /></label>
     <div class="field"><span class="lbl">{$t('vip.kind')}</span>
       <Segmented label={$t('vip.kind')} bind:value={kind} options={[{ value: 'individual', label: $t('vip.individual') }, { value: 'group', label: $t('vip.group') }]} />
     </div>
     <label class="field"><span>{$t('vip.rate', { cur: $settings.currency })}</span>
-      <input class="input num" inputmode="numeric" bind:value={rate} placeholder="1500" required /></label>
+      <input class="input num" inputmode="numeric" bind:value={rate} placeholder={$t('vip.rateOptional')} aria-invalid={!rateOk} /></label>
+    {#if !rateOk}<p class="err" role="alert">{$t('vip.badRate')}</p>{/if}
+    <label class="field"><span>{$t('class.subject')}</span>
+      <input class="input" dir="auto" bind:value={subject} maxlength="40" placeholder={$t('class.subjectPh')} />
+    </label>
+    <ColorField bind:color label={name} selfId={id} onpick={saveColor} />
     <label class="toggle"><span>{$t('vip.usePackage')}</span><input type="checkbox" bind:checked={usePkg} /></label>
     {#if usePkg}
       <div class="two">
@@ -102,6 +143,7 @@
 </Sheet>
 
 <style>
+  .locked { display: flex; align-items: center; gap: 6px; color: var(--text-2); font-size: .85rem; margin: 0; }
   .two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
   .two .input { min-width: 0; }
   .hint { color: var(--text-2); font-size: .82rem; }

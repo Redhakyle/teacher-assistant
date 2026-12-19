@@ -15,7 +15,7 @@ service cloud.firestore {
       return t in ['schoolYears', 'semesters', 'classes', 'groups', 'students', 'assessmentEvents',
                    'attendanceRecords', 'gradedItems', 'gradeEntries', 'timetableSlots', 'seatingLayouts',
                    'calendarItems', 'privateStudents', 'privateSessions', 'privatePayments', 'settings',
-                   'caBases', 'trash'];
+                   'caBases', 'trash', 'timetableSessions'];
     }
 
     // Optional text field: if present, it must be a string no longer than max.
@@ -34,7 +34,7 @@ service cloud.firestore {
         && text(d, 'name', 120) && text(d, 'title', 200) && text(d, 'label', 80)
         && text(d, 'notes', 2000) && text(d, 'note', 500) && text(d, 'reason', 500)
         && text(d, 'room', 60) && text(d, 'teacherName', 120)
-        && text(d, 'photo', 400000);
+        && text(d, 'photo', 400000) && text(d, 'color', 9);
     }
 
     match /users/{uid}/{table}/{id} {

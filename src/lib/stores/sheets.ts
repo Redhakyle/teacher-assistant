@@ -10,7 +10,8 @@ export type SheetState =
   | { kind: 'gradeItem'; classId: string; id?: string; type?: 'test' | 'exam' | 'project' }
   | { kind: 'slot'; id?: string; day?: number }
   | { kind: 'calendar'; id?: string; date?: string }
-  | { kind: 'privStudent'; id?: string }
+  | { kind: 'privStudent'; id?: string; fromClass?: boolean }
+  | { kind: 'session'; id?: string; classId?: string; weekday?: number; date?: string; occ?: string; scope?: 'one' | 'following' | 'series' }
   | { kind: 'privSession'; id?: string; studentId?: string }
   | { kind: 'privPayment'; id?: string; studentId?: string }
   | null;

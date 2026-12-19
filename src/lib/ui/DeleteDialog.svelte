@@ -31,7 +31,7 @@
 
   function done(v: boolean) { $deleteReq?.resolve(v); deleteReq.set(null); }
 
-  const ORDER: (keyof TrashCounts)[] = ['groups', 'attendance', 'events', 'marks', 'caBases', 'seats', 'items', 'timetable', 'layouts', 'calendar'];
+  const ORDER: (keyof TrashCounts)[] = ['groups', 'attendance', 'events', 'marks', 'caBases', 'seats', 'items', 'sessions', 'timetable', 'layouts', 'calendar'];
   let lines = $derived($deleteReq ? ORDER.filter((k) => ($deleteReq!.counts[k] ?? 0) > 0).map((k) => ({ k, n: $deleteReq!.counts[k]! })) : []);
   let nameOk = $derived(!$deleteReq?.requireName || normName(typed) === normName($deleteReq.requireName));
 

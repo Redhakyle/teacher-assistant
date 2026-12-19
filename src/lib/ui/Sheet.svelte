@@ -11,12 +11,25 @@
   $effect(() => { if (open) queueMicrotask(() => panel?.focus()); });
   $effect(() => { if (!open) return; sheetsOpen.update((n) => n + 1); return () => sheetsOpen.update((n) => n - 1); });
   function onkey(e: KeyboardEvent) { if (e.key === 'Escape') close(); }
+  // On-screen keyboard (Android resizes only the visual viewport): lift the sheet above it and keep the
+  // focused field in view, so the fields and Save stay reachable while typing.
+  let kb = $state(0);
+  $effect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!open || !vv) return;
+    const fit = () => { kb = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)); };
+    const focus = (e: FocusEvent) => setTimeout(() => (e.target as HTMLElement)?.scrollIntoView?.({ block: 'nearest' }), 300);
+    fit();
+    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
+    panel?.addEventListener('focusin', focus);
+    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); panel?.removeEventListener('focusin', focus); kb = 0; };
+  });
 </script>
 
 <svelte:window onkeydown={open ? onkey : undefined} />
 {#if open}
   <div class="scrim" style="z-index:{z}" transition:fade={{ duration: 150 }} onclick={close} aria-hidden="true"></div>
-  <div class="sheet" style="z-index:{z + 1}" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" bind:this={panel}
+  <div class="sheet" style="z-index:{z + 1}; --kb:{kb}px" role="dialog" aria-modal="true" aria-label={title} tabindex="-1" bind:this={panel}
        transition:fly={{ y: 320, duration: 240 }}>
     <div class="grab" aria-hidden="true"></div>
     <header>
@@ -30,9 +43,9 @@
 <style>
   .scrim { position: fixed; inset: 0; background: rgba(10, 12, 10, .38); z-index: 60; backdrop-filter: blur(2px); }
   .sheet {
-    position: fixed; inset-inline: 0; bottom: 0; z-index: 61; outline: none;
+    position: fixed; inset-inline: 0; bottom: var(--kb, 0px); z-index: 61; outline: none;
     background: var(--surface); border-radius: var(--r-xl) var(--r-xl) 0 0;
-    padding: 8px 18px calc(22px + env(safe-area-inset-bottom)); max-height: 88dvh; overflow: auto;
+    padding: 8px 18px calc(22px + env(safe-area-inset-bottom)); max-height: calc(88dvh - var(--kb, 0px)); overflow: auto;
     box-shadow: var(--shadow-2);
   }
   .grab { width: 42px; height: 5px; border-radius: 9px; background: var(--line); margin: 4px auto 6px; }

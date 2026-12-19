@@ -1,4 +1,4 @@
-import { db, HIGH_SCHOOL_TABLES, PRIVATE_TABLES, type DataTable } from '../db/db';
+import { db, HIGH_SCHOOL_TABLES, PRIVATE_TABLES, SHARED_TABLES, type DataTable } from '../db/db';
 import { saveMany, softDelete } from '../db/repo';
 import type {
   SchoolClass, Group, Student, AssessmentEvent, AttendanceRecord, AttendanceStatus, GradedItem, GradeEntry,
@@ -125,7 +125,7 @@ export async function loadDemo(tr: (k: Key, v?: Record<string, string | number>)
  */
 export async function deleteDemo() {
   const demoIds = new Set<string>();
-  const tables = [...HIGH_SCHOOL_TABLES, ...PRIVATE_TABLES] as DataTable[];
+  const tables = [...HIGH_SCHOOL_TABLES, ...PRIVATE_TABLES, ...SHARED_TABLES] as DataTable[];
   for (const t of tables) for (const r of await db.table(t).toArray()) if (String(r.id).startsWith(DEMO)) demoIds.add(r.id);
   const linked = (r: Record<string, unknown>) =>
     ['classId', 'studentId', 'itemId', 'sourceItemId'].some((k) => typeof r[k] === 'string' && demoIds.has(r[k] as string));

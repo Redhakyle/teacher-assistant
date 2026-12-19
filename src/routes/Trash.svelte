@@ -14,7 +14,7 @@
   $effect(() => { purgeExpired().catch(console.error); });
 
   let busy = $state('');
-  const DETAIL: (keyof TrashCounts)[] = ['attendance', 'events', 'marks', 'caBases', 'seats', 'groups', 'items', 'timetable', 'layouts', 'calendar'];
+  const DETAIL: (keyof TrashCounts)[] = ['attendance', 'events', 'marks', 'caBases', 'seats', 'groups', 'items', 'sessions', 'timetable', 'layouts', 'calendar'];
   const detail = (c: TrashCounts) => DETAIL.filter((k) => (c[k] ?? 0) > 0).map((k) => $t(`del.${k}` as Key, { n: c[k]! })).join(' · ');
 
   async function doRestore(i: TrashItem) {

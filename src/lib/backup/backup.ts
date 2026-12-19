@@ -1,4 +1,4 @@
-import { db, HIGH_SCHOOL_TABLES, PRIVATE_TABLES } from '../db/db';
+import { db, HIGH_SCHOOL_TABLES, PRIVATE_TABLES, SHARED_TABLES } from '../db/db';
 import type { AppSettings } from '../domain/settings';
 
 /**
@@ -15,7 +15,7 @@ import type { AppSettings } from '../domain/settings';
  * Every written record is queued in the outbox, like any other change.
  */
 export const BACKUP_FORMAT = 1;
-export const BACKUP_TABLES = [...HIGH_SCHOOL_TABLES, ...PRIVATE_TABLES] as const;
+export const BACKUP_TABLES = [...HIGH_SCHOOL_TABLES, ...PRIVATE_TABLES, ...SHARED_TABLES] as const;
 type TableName = (typeof BACKUP_TABLES)[number];
 type Row = { id: string; updatedAt: number; createdAt?: number; deleted?: 0 | 1; [k: string]: unknown };
 type SettingsRow = Partial<AppSettings> & { id: 'app'; updatedAt: number };

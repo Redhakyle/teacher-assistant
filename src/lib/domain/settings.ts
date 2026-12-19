@@ -19,6 +19,8 @@ export interface AppSettings {
   currency: string;
   /** School week days, 0 = Sunday. Default Sunday to Thursday. */
   weekDays: number[];
+  /** First day of the timetable week, 0 = Sunday (default). */
+  weekStart: number;
   pinHash?: string;
   notifications: { enabled: boolean };
   lastBackupAt?: number;
@@ -38,5 +40,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   thresholds: { caBelow: 10, attendanceBelowPct: 80, netMinusesIn30Days: 5 },
   currency: 'DA',
   weekDays: [0, 1, 2, 3, 4],
+  weekStart: 0,
   notifications: { enabled: false }
 };

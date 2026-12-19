@@ -59,8 +59,11 @@ describe('separation', () => {
   const files = import.meta.glob('../src/**/*.{ts,svelte}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   // Private screens, their forms, and the shared plumbing (database schema, sheet router, quick actions, settings PIN,
   // whole-app backup with its PIN gate (Backup screen and the delete dialog's "Download backup first"), demo data) may
-  // mention private data. The High School export may not.
-  const allowed = (p: string) => /\/(Private|Pin)[^/]*\.svelte$|\/private\.ts$|\/db\/(db|types|repo)\.ts$|\/sheets\.ts$|\/(Sheets|QuickActions|App|Settings|Backup|DeleteDialog)\.svelte$|\/domain\/demo\.ts$/.test(p);
+  // mention private data, and so may the Update 6 timetable migration and forms (a session's class can be a VIP student;
+  // class colors are compared with VIP colors), and the Update 6 Timetable screen (groups and VIP together).
+  // Those forms and the Timetable hide VIP names while the Private PIN lock is on.
+  // The High School export may not.
+  const allowed = (p: string) => /\/(Private|Pin)[^/]*\.svelte$|\/private\.ts$|\/db\/(db|types|repo)\.ts$|\/sheets\.ts$|\/(Sheets|QuickActions|App|Settings|Backup|DeleteDialog)\.svelte$|\/domain\/demo\.ts$|\/domain\/timetableMigrate\.ts$|\/(ClassSheet|SessionSheet|ColorField|Timetable)\.svelte$/.test(p);
   it('no High School file reads private tables or the private store', () => {
     expect(Object.keys(files).length).toBeGreaterThan(40);
     const bad = Object.entries(files).filter(([p]) => !allowed(p)).filter(([, src]) => /privateStudents|privateSessions|privatePayments|stores\/private|domain\/private/.test(src)).map(([p]) => p);

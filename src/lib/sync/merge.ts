@@ -1,4 +1,4 @@
-import { HIGH_SCHOOL_TABLES, PRIVATE_TABLES } from '../db/db';
+import { HIGH_SCHOOL_TABLES, PRIVATE_TABLES, SHARED_TABLES } from '../db/db';
 
 /**
  * Sync rules (pure functions, no Firebase here so they are easy to test).
@@ -18,7 +18,7 @@ import { HIGH_SCHOOL_TABLES, PRIVATE_TABLES } from '../db/db';
  *    clock can't make changes invisible to the other device.
  */
 
-export const SYNC_TABLES = [...HIGH_SCHOOL_TABLES, ...PRIVATE_TABLES, 'settings'] as const;
+export const SYNC_TABLES = [...HIGH_SCHOOL_TABLES, ...PRIVATE_TABLES, ...SHARED_TABLES, 'settings'] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
 type Rec = { id: string; updatedAt: number; [k: string]: unknown };

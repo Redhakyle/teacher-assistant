@@ -1,5 +1,5 @@
 import Dexie from 'dexie';
-import { db, HIGH_SCHOOL_TABLES, type DataTable } from '../db/db';
+import { db, HIGH_SCHOOL_TABLES, SHARED_TABLES, type DataTable } from '../db/db';
 import { putAll } from '../db/repo';
 import { ulid } from '../db/ulid';
 import type { BaseRecord, Student, SeatingLayout, TrashItem, TrashCounts } from '../db/types';
@@ -15,7 +15,7 @@ import type { BaseRecord, Student, SeatingLayout, TrashItem, TrashCounts } from 
  * What goes with a student: taps (pluses/minuses), attendance, marks, CA bases, the seat (emptied, the layout
  * stays) and the sub-group membership (kept on the student row, so it comes back with it).
  * What goes with a whole class: its groups, students (with all of the above), tests/exams and their marks,
- * timetable slots, seating layouts and calendar items.
+ * timetable slots, Update 6 timetable sessions (so no orphan session is left), seating layouts and calendar items.
  * What goes with one assessment (Results overview, Phase 6): the test/exam/project, its marks and its linked
  * calendar item. Students and the class are untouched.
  *
@@ -35,7 +35,7 @@ export type TrashTarget =
 
 export interface TrashPreview { counts: TrashCounts; label: string; names: string[]; studentIds: string[] }
 
-const ALL = () => [...HIGH_SCHOOL_TABLES.map((t) => db.table(t)), db.outbox];
+const ALL = () => [...HIGH_SCHOOL_TABLES.map((t) => db.table(t)), ...SHARED_TABLES.map((t) => db.table(t)), db.outbox];
 const isLive = (r: { deleted?: 0 | 1 }) => !r.deleted;
 const between = (table: DataTable, index: string, id: string) =>
   db.table(table).where(index).between([id, Dexie.minKey], [id, Dexie.maxKey]).toArray() as Promise<Row[]>;
@@ -74,6 +74,7 @@ async function gather(target: TrashTarget, students: Student[]) {
     const itemIds = items.map((i) => i.id);
     if (itemIds.length) add('gradeEntries', await db.gradeEntries.where('itemId').anyOf(itemIds).toArray());
     add('timetableSlots', await db.timetableSlots.where('classId').equals(cid).toArray());
+    add('timetableSessions', await db.timetableSessions.where('classId').equals(cid).toArray());
     add('seatingLayouts', await db.seatingLayouts.where('classId').equals(cid).toArray());
     const idSet = new Set(itemIds);
     add('calendarItems', (await db.calendarItems.toArray()).filter((c) => c.classId === cid || (!!c.sourceItemId && idSet.has(c.sourceItemId))));
@@ -110,7 +111,7 @@ async function plan(target: TrashTarget) {
     marks: n('gradeEntries'), caBases: n('caBases'), seats: seats.length
   };
   if (target.kind === 'class') Object.assign(counts, {
-    groups: n('groups'), items: n('gradedItems'), timetable: n('timetableSlots'), layouts: n('seatingLayouts'), calendar: n('calendarItems')
+    groups: n('groups'), items: n('gradedItems'), timetable: n('timetableSlots'), sessions: n('timetableSessions'), layouts: n('seatingLayouts'), calendar: n('calendarItems')
   });
   if (target.kind === 'assessment') Object.assign(counts, { items: n('gradedItems'), calendar: n('calendarItems') });
   const cls = await db.classes.get(target.classId);

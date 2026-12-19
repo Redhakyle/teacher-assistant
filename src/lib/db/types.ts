@@ -28,7 +28,11 @@ export interface SchoolYear extends BaseRecord { label: string }
 export interface Semester extends BaseRecord {
   yearId: string; index: 1 | 2 | 3; name: string; start?: string; end?: string; isCurrent: boolean;
 }
-export interface SchoolClass extends BaseRecord { name: string; level: Level; stream: string; weeklyHours: number }
+export interface SchoolClass extends BaseRecord {
+  name: string; level: Level; stream: string; weeklyHours: number;
+  /** Timetable color (hex "#rrggbb"); the only place a class color is stored. Given on load if missing. */
+  color?: string; notes?: string; subject?: string;
+}
 export interface Group extends BaseRecord { classId: string; name: string }
 export interface Student extends BaseRecord {
   classId: string; groupId?: string; name: string; notes: string; photo?: string; active: boolean;
@@ -87,6 +91,8 @@ export interface PrivateStudent extends BaseRecord {
   package?: { hours: number; price: number }; notes: string; active: boolean;
   /** Usual lesson times: `time` is the start (From), `end` the optional finish (To), both "HH:MM". */
   schedule?: { day: number; time: string; end?: string }[];
+  /** Timetable color (hex "#rrggbb"), as on SchoolClass. */
+  color?: string; subject?: string;
 }
 export interface PrivateSession extends BaseRecord {
   studentId: string; date: string; durationMinutes: number; status: 'taught' | 'cancelled';
@@ -94,12 +100,32 @@ export interface PrivateSession extends BaseRecord {
 }
 export interface PrivatePayment extends BaseRecord { studentId: string; date: string; amount: number; note?: string }
 
+// ---------- Timetable sessions (Update 6: classes AND VIP) ----------
+/** Change for one date of a series. `{cancelled: true}` = not held that day. */
+export type SessionException = { cancelled: true } | { startMin?: number; endMin?: number; room?: string; notes?: string };
+export type SessionRecurrence = { type: 'weekly'; startDate: string; endDate?: string } | { type: 'once'; date: string };
+/**
+ * A timetable session. `classId` is a `classes` id (High School) or a `privateStudents` id (VIP).
+ * Never stores a color (comes from the class). Recurring sessions are never stored expanded.
+ */
+export interface TimetableSession extends BaseRecord {
+  classId: string; groupId?: string;
+  /** 0 = Sunday. For 'once' it equals the weekday of `recurrence.date`. */
+  weekday: number;
+  /** Minutes from midnight. */
+  startMin: number; endMin: number;
+  room?: string; notes?: string;
+  recurrence: SessionRecurrence;
+  /** Key: 'YYYY-MM-DD' (Africa/Algiers). */
+  exceptions: Record<string, SessionException>;
+}
+
 // ---------- Recently deleted ----------
 /** What a trash item holds, for the list and the confirmation ("12 students, 230 attendance records..."). */
 export interface TrashCounts {
   students: number; attendance: number; events: number; marks: number; caBases: number; seats: number;
   /** Whole-class items only. */
-  groups?: number; items?: number; timetable?: number; layouts?: number; calendar?: number;
+  groups?: number; items?: number; timetable?: number; sessions?: number; layouts?: number; calendar?: number;
 }
 /**
  * One delete the teacher can still restore (kept 30 days, then purged). The deleted rows stay in their own

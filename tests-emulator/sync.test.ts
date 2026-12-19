@@ -8,6 +8,9 @@ import { TeacherDB, _setDb } from '../src/lib/db/db';
 import { save, patch } from '../src/lib/db/repo';
 import { SyncEngine, type KV } from '../src/lib/sync/engine';
 import type { AssessmentEvent, Student } from '../src/lib/db/types';
+import { createClass } from '../src/lib/domain/school';
+import { addSession } from '../src/lib/domain/sessions';
+import { ensureTimetableData } from '../src/lib/domain/timetableMigrate';
 
 const PROJECT = 'demo-teacher-assistant';
 const mapKV = (): KV => { const m = new Map<string, string>(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) }; };
@@ -91,6 +94,31 @@ describe('sync between two devices', () => {
     await until(async () => (await phone.db.students.get(st.id))!.name === 'Ilyes Mansouri');
     expect((await laptop.db.students.get(st.id))!.name).toBe('Ilyes Mansouri');
     expect(await phone.db.outbox.count()).toBe(0);
+  }, 30000);
+
+  it('Update 6: a class and its session made offline sync once, with no duplicates', async () => {
+    await disableNetwork(phone.fs); // airplane mode
+    const cls = await on(phone, () => createClass({ name: '1AS Sci 2', level: 1, stream: 'Sci', weeklyHours: 3, color: '#0072B2' }));
+    const ses = await on(phone, () => addSession({ classId: cls.id, weekday: 0, startMin: 480, endMin: 540, room: '12',
+      recurrence: { type: 'weekly', startDate: '2026-12-27' } }));
+    await on(phone, () => ensureTimetableData()); // the migration bridge must not add a second copy
+    expect(await laptop.db.timetableSessions.get(ses.id)).toBeUndefined();
+
+    await enableNetwork(phone.fs); // back online
+    await phone.engine.push();
+    expect(await phone.db.outbox.count()).toBe(0);
+    await until(async () => !!(await laptop.db.timetableSessions.get(ses.id)));
+    await on(laptop, () => ensureTimetableData());
+    await laptop.engine.push();
+    await phone.engine.push();
+
+    for (const d of [phone, laptop]) {
+      const rows = (await d.db.timetableSessions.toArray()).filter((s) => s.classId === cls.id && !s.deleted);
+      expect(rows.map((r) => r.id)).toEqual([ses.id]);
+      expect((await d.db.classes.toArray()).filter((c) => c.name === '1AS Sci 2').length).toBe(1);
+      expect((await d.db.classes.get(cls.id))!.color).toBe('#0072B2');
+    }
+    expect((await laptop.db.timetableSessions.get(ses.id))!.recurrence).toEqual({ type: 'weekly', startDate: '2026-12-27' });
   }, 30000);
 
   it('a deletion syncs as a soft delete', async () => {
