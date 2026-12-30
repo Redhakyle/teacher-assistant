@@ -30,6 +30,10 @@
   import DeleteDialog from './lib/ui/DeleteDialog.svelte';
   import Trash from './routes/Trash.svelte';
   import ReminderBanner from './lib/ui/ReminderBanner.svelte';
+  import Timer from './routes/Timer.svelte';
+  import MiniBar from './lib/timer/MiniBar.svelte';
+  import { startSounds } from './lib/timer/sound';
+  import { keepAwake } from './lib/timer/wakeLock';
   import Seating from './routes/Seating.svelte';
   import PrivateStudent from './routes/PrivateStudent.svelte';
   import { t } from './lib/i18n';
@@ -39,6 +43,10 @@
   // Reminders: system notifications for newly due items while the app is open; refresh the background check.
   $effect(() => startReminderNotifier((k) => get(t)(k)));
   $effect(() => { if ($settings.notifications.enabled && notifyStatus() === 'granted') registerBackgroundCheck(); });
+
+  // Lesson Timer: the screen stays on and the sounds play while it runs, on every page of the app.
+  $effect(() => keepAwake());
+  $effect(() => startSounds());
 
   let quickOpen = $state(false);
 
@@ -55,6 +63,7 @@
 <div class="shell" class:section-private={$route.path === 'private' || $route.path === 'vip'}>
   <Nav onplus={() => (quickOpen = true)} />
   <main>
+    <MiniBar />
     <ReminderBanner />
     {#key $route.path + '/' + ($route.parts[1] ?? '')}
       <div class="view">
@@ -72,6 +81,7 @@
         {:else if $route.path === 'class' && $route.parts[1]}<ClassView id={$route.parts[1]} />
         {:else if $route.path === 'student' && $route.parts[1]}<StudentView id={$route.parts[1]} />
         {:else if $route.path === 'seating'}<Seating />
+        {:else if $route.path === 'timer'}<Timer />
         {:else if $route.path === 'timetable'}<Timetable />
         {:else if $route.path === 'grades' && $route.parts[1]}<Grades classId={$route.parts[1]} />
         {:else if $route.path === 'grades'}<AssessPick />

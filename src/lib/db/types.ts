@@ -120,6 +120,18 @@ export interface TimetableSession extends BaseRecord {
   exceptions: Record<string, SessionException>;
 }
 
+// ---------- Lesson Timer ----------
+/** One part of a lesson. `icon` is a key of `lib/timer/icons.ts` (an unknown key shows the default icon). */
+export interface LessonStage {
+  id: string; name: string;
+  /** Whole minutes, 1 to 180. */
+  minutes: number;
+  /** Hex "#rrggbb". */
+  color: string; icon: string;
+}
+/** A saved lesson ("Reading lesson"). The running timer itself is never synced (see stores/lessonTimer.ts). */
+export interface LessonTemplate extends BaseRecord { name: string; stages: LessonStage[] }
+
 // ---------- Recently deleted ----------
 /** What a trash item holds, for the list and the confirmation ("12 students, 230 attendance records..."). */
 export interface TrashCounts {

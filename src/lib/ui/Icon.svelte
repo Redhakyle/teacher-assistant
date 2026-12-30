@@ -43,7 +43,31 @@
     cloudCheck: '<path d="M7 19a4.5 4.5 0 01-.6-9A6 6 0 0118 9.5 4.8 4.8 0 0117.5 19z"/><path d="M9.5 14l2 2 3.5-3.5"/>',
     sync: '<path d="M20 11a8 8 0 00-14.3-4.5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0014.3 4.5L20 16"/><path d="M20 20v-4h-4"/>',
     alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17.2v.1"/>',
-    trash: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.5a1.5 1.5 0 001.5 1.4h7a1.5 1.5 0 001.5-1.4L18 7"/><path d="M10 11v6M14 11v6"/>'
+    trash: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6 7l1 12.5a1.5 1.5 0 001.5 1.4h7a1.5 1.5 0 001.5-1.4L18 7"/><path d="M10 11v6M14 11v6"/>',
+    // Lesson Timer
+    timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9.5M9.5 2.8h5M12 2.8V6M18.2 6.8l1.3-1.3"/>',
+    play: '<path d="M8 5.2v13.6l10.8-6.8z"/>',
+    pause: '<path d="M8.5 5.5v13M15.5 5.5v13"/>',
+    skip: '<path d="M6 5.5v13l9.5-6.5z"/><path d="M18.5 5.5v13"/>',
+    restart: '<path d="M4.5 12a7.5 7.5 0 107.5-7.5c-2.6 0-4.8 1.2-6.3 3.2"/><path d="M5 3.8v4.4h4.4"/>',
+    expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
+    sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path d="M15.500 9a4.200 4.200 0 010 6M18 6.500a8 8 0 010 11"/>',
+    mute: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.500z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>',
+    edit: '<path d="M4 20l1-4.200L16.200 4.600a1.800 1.800 0 012.600 0l.6.6a1.800 1.800 0 010 2.600L8.200 19z"/><path d="M14.500 6.300l3.200 3.200"/>',
+    float: '<path d="M20.5 10V7A2.5 2.5 0 0018 4.5H6A2.5 2.5 0 003.5 7v9A2.5 2.5 0 006 18.5h3"/><rect x="12" y="13" width="8.5" height="6.5" rx="1.8"/>',
+    stop: '<rect x="6" y="6" width="12" height="12" rx="2.5"/>',
+    copy: '<rect x="8.5" y="8.5" width="12" height="12" rx="2.5"/><path d="M15.5 8.5V6A2.5 2.5 0 0013 3.5H6A2.5 2.5 0 003.5 6v7A2.5 2.5 0 006 15.5h2.5"/>',
+    book: '<path d="M12 6.5C10 5 7 4.5 3.5 4.8v13.4c3.5-.3 6.5.2 8.5 1.7 2-1.5 5-2 8.5-1.7V4.8C17 4.5 14 5 12 6.5z"/><path d="M12 6.5v13.4"/>',
+    headphones: '<path d="M4.5 15v-2.5a7.5 7.5 0 0115 0V15"/><rect x="3.5" y="14" width="4" height="6" rx="1.8"/><rect x="16.5" y="14" width="4" height="6" rx="1.8"/>',
+    speech: '<path d="M6 4.5h12A2.5 2.5 0 0120.5 7v7a2.5 2.5 0 01-2.5 2.5h-6L7 20.5v-4H6A2.5 2.5 0 013.5 14V7A2.5 2.5 0 016 4.5z"/><path d="M8 9h8M8 12.5h5"/>',
+    board: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20.5l2-4.5M16 20.5l-2-4.5M7 8.5h7M7 11.8h4"/>',
+    bulb: '<path d="M9 17v-1.5c0-1-.7-1.7-1.3-2.5a5.5 5.5 0 118.6 0c-.6.8-1.3 1.5-1.3 2.5V17z"/><path d="M10 20.5h4"/>',
+    question: '<circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.7a2.4 2.4 0 114 1.8c-.9.7-1.7 1.2-1.7 2.3"/><path d="M12 16.7v.1"/>',
+    star: '<path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.7-5.1-2.7-5.1 2.7 1-5.7-4.1-4 5.7-.8z"/>',
+    video: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.2 9.2v5.6l4.6-2.8z"/>',
+    cup: '<path d="M5 9h11.5v5.5A4.5 4.5 0 0112 19H9.5A4.5 4.5 0 015 14.5z"/><path d="M16.5 10.5h1a2.5 2.5 0 010 5h-1.2M8.5 6V3.5M12.5 6V3.5"/>',
+    home: '<path d="M4 11l8-7 8 7"/><path d="M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>'
   } as const;
   export type IconName = keyof typeof ICONS;
 </script>

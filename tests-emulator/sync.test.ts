@@ -10,6 +10,7 @@ import { SyncEngine, type KV } from '../src/lib/sync/engine';
 import type { AssessmentEvent, Student } from '../src/lib/db/types';
 import { createClass } from '../src/lib/domain/school';
 import { addSession } from '../src/lib/domain/sessions';
+import { createTemplate, updateTemplate, deleteTemplate } from '../src/lib/domain/lessonTemplates';
 import { ensureTimetableData } from '../src/lib/domain/timetableMigrate';
 
 const PROJECT = 'demo-teacher-assistant';
@@ -119,6 +120,27 @@ describe('sync between two devices', () => {
       expect((await d.db.classes.get(cls.id))!.color).toBe('#0072B2');
     }
     expect((await laptop.db.timetableSessions.get(ses.id))!.recurrence).toEqual({ type: 'weekly', startDate: '2026-12-27' });
+  }, 30000);
+
+  it('Lesson Timer: a template made offline syncs, then its edit and its deletion', async () => {
+    const stage = (name: string, minutes: number) => ({ id: name, name, minutes, color: '#0072B2', icon: 'clock' });
+    await disableNetwork(phone.fs); // airplane mode
+    const tpl = await on(phone, () => createTemplate('Reading lesson', [stage('Warm-up', 5), stage('Read', 25)]));
+    expect(await laptop.db.lessonTemplates.get(tpl.id)).toBeUndefined();
+    await enableNetwork(phone.fs);
+    await phone.engine.push();
+    expect(await phone.db.outbox.count()).toBe(0);
+    await until(async () => !!(await laptop.db.lessonTemplates.get(tpl.id)));
+    expect((await laptop.db.lessonTemplates.get(tpl.id))!.stages).toEqual(tpl.stages);
+
+    await on(laptop, () => updateTemplate(tpl.id, { name: 'Reading 2', stages: [stage('Read', 40)] }));
+    await laptop.engine.push();
+    await until(async () => (await phone.db.lessonTemplates.get(tpl.id))!.name === 'Reading 2');
+    expect((await phone.db.lessonTemplates.get(tpl.id))!.stages.map((s) => s.minutes)).toEqual([40]);
+
+    await on(phone, () => deleteTemplate(tpl.id));
+    await phone.engine.push();
+    await until(async () => (await laptop.db.lessonTemplates.get(tpl.id))!.deleted === 1);
   }, 30000);
 
   it('a deletion syncs as a soft delete', async () => {

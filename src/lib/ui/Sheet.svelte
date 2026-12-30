@@ -1,3 +1,9 @@
+<script module lang="ts">
+  /** Open sheets, the newest last. Escape closes only that one (a sheet can open another above it). */
+  const stack: symbol[] = [];
+  let escUsed: KeyboardEvent | undefined; // every open sheet hears the same key press
+</script>
+
 <script lang="ts">
   import { sheetsOpen } from '../stores/sheets';
   import type { Snippet } from 'svelte';
@@ -9,8 +15,14 @@
   function close() { open = false; onclose?.(); }
   let panel: HTMLDivElement | undefined = $state();
   $effect(() => { if (open) queueMicrotask(() => panel?.focus()); });
+  const me = Symbol();
+  $effect(() => { if (!open) return; stack.push(me); return () => { stack.splice(stack.indexOf(me), 1); }; });
   $effect(() => { if (!open) return; sheetsOpen.update((n) => n + 1); return () => sheetsOpen.update((n) => n - 1); });
-  function onkey(e: KeyboardEvent) { if (e.key === 'Escape') close(); }
+  function onkey(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || escUsed === e || stack[stack.length - 1] !== me) return;
+    escUsed = e;
+    close();
+  }
   // On-screen keyboard (Android resizes only the visual viewport): lift the sheet above it and keep the
   // focused field in view, so the fields and Save stay reachable while typing.
   let kb = $state(0);

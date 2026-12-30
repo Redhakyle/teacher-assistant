@@ -2,7 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import type {
   SchoolYear, Semester, SchoolClass, Group, Student, AssessmentEvent, AttendanceRecord,
   GradedItem, GradeEntry, CaBase, TimetableSlot, SeatingLayout, CalendarItem,
-  PrivateStudent, PrivateSession, PrivatePayment, OutboxEntry, TrashItem, TimetableSession
+  PrivateStudent, PrivateSession, PrivatePayment, OutboxEntry, TrashItem, TimetableSession, LessonTemplate
 } from './types';
 import type { AppSettings } from '../domain/settings';
 
@@ -24,6 +24,7 @@ export class TeacherDB extends Dexie {
   trash!: Table<TrashItem, string>;
   timetableSlots!: Table<TimetableSlot, string>;
   timetableSessions!: Table<TimetableSession, string>;
+  lessonTemplates!: Table<LessonTemplate, string>;
   seatingLayouts!: Table<SeatingLayout, string>;
   calendarItems!: Table<CalendarItem, string>;
   privateStudents!: Table<PrivateStudent, string>;
@@ -65,6 +66,10 @@ export class TeacherDB extends Dexie {
     this.version(4).stores({
       timetableSessions: 'id, classId, weekday, updatedAt'
     });
+    // v5 (Lesson Timer): saved lessons. Additive only.
+    this.version(5).stores({
+      lessonTemplates: 'id, updatedAt'
+    });
   }
 }
 
@@ -75,8 +80,9 @@ export const HIGH_SCHOOL_TABLES = [
 ] as const;
 /** Tables that belong to the Private / VIP section. */
 export const PRIVATE_TABLES = ['privateStudents', 'privateSessions', 'privatePayments'] as const;
-/** Tables shared by both sections (Update 6 timetable: a session's classId is a class OR a VIP student). */
-export const SHARED_TABLES = ['timetableSessions'] as const;
+/** Tables shared by both sections (Update 6 timetable: a session's classId is a class OR a VIP student;
+ *  Lesson Timer templates belong to neither). */
+export const SHARED_TABLES = ['timetableSessions', 'lessonTemplates'] as const;
 
 export type DataTable = (typeof HIGH_SCHOOL_TABLES)[number] | (typeof PRIVATE_TABLES)[number] | (typeof SHARED_TABLES)[number];
 

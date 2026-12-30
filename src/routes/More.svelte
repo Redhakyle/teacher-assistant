@@ -6,6 +6,7 @@
     { key: 'more.analytics', icon: 'dashboard', tone: 'pink', to: 'analytics' },
     { key: 'more.seating', icon: 'seating', tone: 'teal', to: 'seating' },
     { key: 'more.timetable', icon: 'timetable', tone: 'blue', to: 'timetable' },
+    { key: 'more.timer', icon: 'timer', tone: 'mint', to: 'timer' },
     { key: 'more.export', icon: 'export', tone: 'orange', to: 'export' },
     { key: 'more.settings', icon: 'settings', tone: 'mint', to: 'settings' },
     { key: 'more.backup', icon: 'backup', tone: 'lilac', to: 'backup' },

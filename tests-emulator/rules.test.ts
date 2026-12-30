@@ -96,6 +96,10 @@ describe('firestore.rules', () => {
       await assertFails(setDoc(doc(other, `users/teacher/${path}`), { ...d, updatedAt: 99 }));
       await assertFails(setDoc(doc(anon, `users/teacher/${path}`), { ...d, updatedAt: 99 }));
     }
+    const tpl = { id: 'l1', name: 'Reading lesson', stages: [{ id: 'a', name: 'Warm-up', minutes: 5, color: '#0072B2', icon: 'clock' }], ...base };
+    await assertSucceeds(setDoc(doc(me, 'users/teacher/lessonTemplates/l1'), tpl));
+    await assertFails(getDoc(doc(other, 'users/teacher/lessonTemplates/l1')));
+    await assertFails(setDoc(doc(other, 'users/teacher/lessonTemplates/l1'), { ...tpl, updatedAt: 99 }));
     await assertFails(setDoc(doc(me, 'users/teacher/classes/c2'), { ...cls, id: 'c2', color: '#0072B2FF00' })); // color too long
   });
 });

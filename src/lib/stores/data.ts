@@ -1,7 +1,7 @@
 import { liveQuery } from 'dexie';
 import { readable, derived, type Readable } from 'svelte/store';
 import { db } from '../db/db';
-import type { SchoolClass, Group, Student, Semester, SchoolYear, TimetableSession } from '../db/types';
+import type { SchoolClass, Group, Student, Semester, SchoolYear, TimetableSession, LessonTemplate } from '../db/types';
 import { getListOrder, sortStudents } from '../domain/studentOrder';
 import { display } from './display';
 import { settings } from './settings';
@@ -45,3 +45,6 @@ export const studentCounts = derived(students, ($s) => {
 
 /** Update 6 timetable sessions (classes and VIP), not expanded. */
 export const ttSessions = live(async () => alive(await db.timetableSessions.toArray()), [] as TimetableSession[]);
+
+/** Lesson Timer templates by name; null until the first read answers. */
+export const lessonTemplates = live<LessonTemplate[] | null>(async () => alive(await db.lessonTemplates.toArray()).sort((a, b) => byName.compare(a.name, b.name)), null);

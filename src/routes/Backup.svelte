@@ -55,7 +55,8 @@
     ['bk.n.classes', n.classes], ['bk.n.students', n.students], ['bk.n.photos', n.photos],
     ['bk.n.events', n.assessmentEvents], ['bk.n.attendance', n.attendanceRecords],
     ['bk.n.items', n.gradedItems], ['bk.n.marks', n.gradeEntries],
-    ['bk.n.other', n.timetableSlots + n.seatingLayouts + n.calendarItems]
+    ['bk.n.other', n.timetableSlots + n.seatingLayouts + n.calendarItems],
+    ['bk.n.templates', n.lessonTemplates]
   ] as [Key, number][] : []);
   let vipRows = $derived(n ? [['bk.n.privStudents', n.privateStudents], ['bk.n.sessions', n.privateSessions], ['bk.n.payments', n.privatePayments]] as [Key, number][] : []);
 

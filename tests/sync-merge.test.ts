@@ -35,7 +35,8 @@ describe('sync merge rules', () => {
     expect(SYNC_TABLES).toContain('caBases');
     expect(SYNC_TABLES).toContain('trash');
     expect(SYNC_TABLES).toContain('timetableSessions');
-    expect(SYNC_TABLES.length).toBe(19);
+    expect(SYNC_TABLES).toContain('lessonTemplates');
+    expect(SYNC_TABLES.length).toBe(20);
   });
   it('firestore.rules allows exactly the tables the app syncs', () => {
     const list = rules.match(/t in \[([^\]]+)\]/)![1].match(/'([^']+)'/g)!.map((x) => x.slice(1, -1));

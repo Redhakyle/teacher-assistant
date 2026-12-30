@@ -2,8 +2,12 @@
   import { registerSW } from 'virtual:pwa-register';
   import { t } from '../i18n';
   import { toast } from '../stores/toast';
+  import { run, now } from '../stores/lessonTimer';
+  import { isRunning } from '../domain/lessonTimer';
   // Shows "A new version is ready · Update" when the service worker finds a new build.
   let need = $state(false);
+  // Not during a lesson: updating reloads the app, which closes the floating timer and turns the sound off until a tap.
+  let hold = $derived(isRunning($run, $now));
   let update: ((reload?: boolean) => Promise<void>) | undefined;
   if (import.meta.env.PROD) {
     update = registerSW({
@@ -13,7 +17,7 @@
   }
 </script>
 
-{#if need}
+{#if need && !hold}
   <div class="upd" role="alert">
     <span>{$t('common.update')}</span>
     <button class="btn" onclick={() => update?.(true)}>{$t('common.reload')}</button>

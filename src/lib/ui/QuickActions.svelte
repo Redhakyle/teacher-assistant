@@ -17,7 +17,8 @@
     { key: 'quick.addStudent', icon: 'user', tone: 'blue', to: 'classes', ready: true },
     { key: 'quick.addReminder', icon: 'bell', tone: 'lilac', to: 'calendar', ready: true },
     { key: 'quick.addSession', icon: 'clock', tone: 'yellow', to: 'private', ready: true },
-    { key: 'quick.recordPayment', icon: 'payment', tone: 'orange', to: 'private', ready: true }
+    { key: 'quick.recordPayment', icon: 'payment', tone: 'orange', to: 'private', ready: true },
+    { key: 'quick.timer', icon: 'timer', tone: 'teal', to: 'timer', ready: true }
   ];
   function pick(a: (typeof actions)[number]) {
     open = false;
